@@ -1,0 +1,181 @@
+/* Precision Glow — Design Tokens
+   All CSS custom properties. Must be loaded first. */
+
+:root {
+  /* =====================================================
+     SURFACE COLORS — Dark graphite palette
+     ===================================================== */
+  --surface-bg:        #0D0D0F;
+  --surface-0:         #131316;
+  --surface-1:         #1A1A1F;
+  --surface-2:         #222228;
+  --surface-3:         #2A2A32;
+  --surface-4:         #33333D;
+
+  /* =====================================================
+     BORDERS / SEPARATORS
+     ===================================================== */
+  --border-subtle:     rgba(255, 255, 255, 0.06);
+  --border-default:    rgba(255, 255, 255, 0.10);
+  --border-strong:     rgba(255, 255, 255, 0.16);
+  --border-accent:     var(--accent-primary);
+
+  /* =====================================================
+     TEXT COLORS
+     ===================================================== */
+  --text-primary:      rgba(255, 255, 255, 0.92);
+  --text-secondary:    rgba(255, 255, 255, 0.56);
+  --text-tertiary:     rgba(255, 255, 255, 0.32);
+  --text-disabled:     rgba(255, 255, 255, 0.18);
+  --text-on-accent:    #0D0D0F;
+  --text-accent:       var(--accent-primary);
+
+  /* =====================================================
+     ACCENT COLORS — Warm amber primary
+     ===================================================== */
+  --accent-primary:         #F5C842;
+  --accent-primary-dim:     rgba(245, 200, 66, 0.16);
+  --accent-primary-glow:    rgba(245, 200, 66, 0.24);
+  --accent-primary-rgb:     245, 200, 66;
+
+  --accent-secondary:       #4A9EF5;
+  --accent-secondary-dim:   rgba(74, 158, 245, 0.16);
+
+  /* =====================================================
+     STATUS COLORS
+     ===================================================== */
+  --status-online:     #34D399;
+  --status-offline:    rgba(255, 255, 255, 0.24);
+  --status-warning:    #FBBF24;
+  --status-error:      #F87171;
+
+  /* =====================================================
+     LIVE COLOR — JS-driven, defaults to accent amber
+     ===================================================== */
+  --live-color-rgb:    245, 200, 66;
+  --live-color:        rgba(var(--live-color-rgb), 1);
+  --live-color-dim:    rgba(var(--live-color-rgb), 0.12);
+  --live-color-glow:   rgba(var(--live-color-rgb), 0.30);
+
+  /* =====================================================
+     GRADIENT TOKENS
+     ===================================================== */
+  --gradient-glow:
+    radial-gradient(ellipse at 50% 80%, var(--live-color-glow) 0%, transparent 70%);
+  --gradient-surface:
+    linear-gradient(180deg, var(--surface-1) 0%, var(--surface-0) 100%);
+  --gradient-card-active:
+    linear-gradient(180deg, var(--accent-primary-dim) 0%, transparent 40%);
+
+  /* =====================================================
+     GLOW SYSTEM — JS-driven, defaults to off state
+     ===================================================== */
+  --glow-intensity: 0;
+  --glow-core:    radial-gradient(ellipse at 50% 100%,
+    rgba(var(--live-color-rgb), calc(0.28 * var(--glow-intensity))) 0%,
+    transparent 60%);
+  --glow-bloom:   radial-gradient(ellipse at 50% 100%,
+    rgba(var(--live-color-rgb), calc(0.14 * var(--glow-intensity))) 0%,
+    transparent 80%);
+  --glow-ambient: radial-gradient(ellipse at 50% 100%,
+    rgba(var(--live-color-rgb), calc(0.06 * var(--glow-intensity))) 0%,
+    transparent 100%);
+
+  /* =====================================================
+     SPACING SCALE — 4px base unit
+     ===================================================== */
+  --space-0:   0px;
+  --space-1:   4px;
+  --space-2:   8px;
+  --space-3:   12px;
+  --space-4:   16px;
+  --space-5:   20px;
+  --space-6:   24px;
+  --space-8:   32px;
+  --space-9:   36px;
+  --space-10:  40px;
+  --space-12:  48px;
+  --space-16:  64px;
+  --space-20:  80px;
+
+  /* =====================================================
+     TYPOGRAPHY
+     ===================================================== */
+  --font-family:   -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono:     'SF Mono', 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+
+  /* Size scale */
+  --text-xs:    11px;
+  --text-sm:    13px;
+  --text-base:  15px;
+  --text-md:    17px;
+  --text-lg:    20px;
+  --text-xl:    24px;
+  --text-2xl:   32px;
+  --text-3xl:   40px;
+
+  /* Weight scale */
+  --weight-regular:  400;
+  --weight-medium:   500;
+  --weight-semibold: 600;
+  --weight-bold:     700;
+
+  /* Line height */
+  --leading-tight:   1.2;
+  --leading-normal:  1.5;
+  --leading-relaxed: 1.7;
+
+  /* Letter spacing */
+  --tracking-tight:  -0.02em;
+  --tracking-normal:  0;
+  --tracking-wide:    0.04em;
+  --tracking-caps:    0.08em;
+
+  /* =====================================================
+     ELEVATION / SHADOWS
+     ===================================================== */
+  --shadow-sm:  0 1px 2px rgba(0, 0, 0, 0.3),  0 0 1px rgba(0, 0, 0, 0.2);
+  --shadow-md:  0 2px 8px rgba(0, 0, 0, 0.4),  0 0 1px rgba(0, 0, 0, 0.2);
+  --shadow-lg:  0 8px 24px rgba(0, 0, 0, 0.5), 0 0 1px rgba(0, 0, 0, 0.2);
+  --shadow-xl:  0 16px 48px rgba(0, 0, 0, 0.6), 0 0 1px rgba(0, 0, 0, 0.2);
+
+  --shadow-glow:
+    0 0 20px var(--accent-primary-glow),
+    0 0 4px  var(--accent-primary-dim);
+  --shadow-live:
+    0 0 24px var(--live-color-glow),
+    0 0 6px  var(--live-color-dim);
+
+  /* =====================================================
+     CORNER RADII
+     ===================================================== */
+  --radius-sm:   6px;
+  --radius-md:   10px;
+  --radius-lg:   16px;
+  --radius-xl:   24px;
+  --radius-full: 9999px;
+
+  /* =====================================================
+     MOTION — Damped, physical feel
+     ===================================================== */
+  --ease-out:    cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.45, 0, 0.15, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-damped: cubic-bezier(0.22, 0.68, 0, 1);
+
+  --duration-instant: 80ms;
+  --duration-fast:    150ms;
+  --duration-normal:  250ms;
+  --duration-slow:    400ms;
+  --duration-gentle:  600ms;
+
+  /* =====================================================
+     Z-INDEX SCALE
+     ===================================================== */
+  --z-card:    10;
+  --z-sticky:  100;
+  --z-nav:     200;
+  --z-toast:   300;
+  --z-modal:   400;
+  --z-tooltip: 500;
+}

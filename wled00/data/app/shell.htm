@@ -1,0 +1,2917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover">
+	<meta name="theme-color" content="#0D0D0F">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+	<title>WLED</title>
+	<link rel="shortcut icon" href="data:image/x-icon;base64,AAABAAEAEBAAAAEAGACGAAAAFgAAAIlQTkcNChoKAAAADUlIRFIAAAAQAAAAEAgGAAAAH/P/YQAAAE1JREFUOI1j/P//PwOxgNGeAUMxE9G6cQCKDWAhpADZ2f8PMjBS3QW08QK20KaZC2gfC9hCnqouoNgARgY7zMxAyNlUdQHlXiAlO2MDAD63EVqNHAe0AAAAAElFTkSuQmCC">
+	<link rel="stylesheet" href="../skin/tokens.css">
+	<link rel="stylesheet" href="../skin/base.css">
+	<link rel="stylesheet" href="../skin/primitives.css">
+	<style>
+		/* Device list row: link + sync button side by side */
+		.device-node-row { display: flex; align-items: stretch; gap: var(--space-2, 6px); }
+		.device-node-row .device-node { flex: 1; min-width: 0; }
+		/* Per-device sync (push state) button */
+		.dev-sync-btn {
+			flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+			width: 36px; height: auto; padding: 0;
+			background: var(--surface-1, #1c1c1e); border: 1px solid var(--border-subtle, #2c2c2e);
+			border-radius: var(--radius-md, 8px); color: var(--text-secondary, #aaa);
+			cursor: pointer; transition: background 0.1s, color 0.1s, border-color 0.1s;
+		}
+		.dev-sync-btn:hover { background: var(--surface-2, #2c2c2e); color: var(--accent, #ff8c00); border-color: var(--accent, #ff8c00); }
+		.dev-sync-btn--busy { opacity: 0.5; cursor: wait; }
+		.dev-sync-btn--ok  { color: #4caf50; border-color: #4caf50; }
+		.dev-sync-btn--err { color: #f44336; border-color: #f44336; }
+	</style>
+</head>
+<body>
+
+<!-- Connection indicator bar -->
+<div class="conn-indicator" id="conn-ind"></div>
+
+<!-- Connection state banner (shown when disconnected/error) -->
+<div class="conn-banner" id="conn-banner">
+	<div class="conn-banner__content">
+		<span class="conn-banner__icon" id="conn-banner-icon">
+			<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="20" height="20">
+				<line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0119 12.55"/><path d="M5 12.55a10.94 10.94 0 015.17-2.39"/><path d="M10.71 5.05A16 16 0 0122.56 9"/><path d="M1.42 9a15.91 15.91 0 014.7-2.88"/><path d="M8.53 16.11a6 6 0 016.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>
+			</svg>
+		</span>
+		<div class="conn-banner__text">
+			<span class="conn-banner__title" id="conn-banner-title">Connecting...</span>
+			<span class="conn-banner__detail" id="conn-banner-detail">Attempting to reach device</span>
+		</div>
+		<button class="conn-banner__action" id="conn-banner-retry">Retry</button>
+	</div>
+</div>
+
+<!-- ===== GLOBAL HEADER ===== -->
+<header class="app-header">
+	<button class="app-header__power" id="btn-power" data-on="false" aria-label="Power toggle">
+		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+			<path d="M12 3v6"/>
+			<path d="M17.66 7.34A8 8 0 1 1 6.34 7.34"/>
+		</svg>
+	</button>
+	<div class="app-header__context">
+		<span class="app-header__device-name" id="device-name">WLED</span>
+		<span class="app-header__state-label">
+			<span class="app-header__state-dot" id="state-dot"></span>
+			<span id="state-label">—</span>
+		</span>
+	</div>
+	<div class="app-header__brightness">
+		<input type="range" id="header-bri" min="1" max="255" value="128" aria-label="Brightness">
+	</div>
+</header>
+
+<!-- ===== PAGE CONTAINER ===== -->
+<main class="page-container" id="page-container">
+
+	<!-- =================== HOME =================== -->
+	<section class="page page--active" id="page-home">
+
+		<!-- Hero Preview -->
+		<section class="hero-preview" aria-label="LED Preview">
+			<div class="hero-preview__canvas">
+				<canvas id="hero-canvas"></canvas>
+			</div>
+			<div class="hero-preview__glow" id="hero-glow" aria-hidden="true"></div>
+			<div class="hero-preview__info">
+				<span class="hero-preview__label" id="hero-effect">—</span>
+				<span class="hero-preview__meta" id="hero-meta"></span>
+			</div>
+		</section>
+
+		<div class="home-content">
+
+			<!-- Brightness Dial -->
+			<div class="home-dial">
+				<div class="dial-control" id="dial-bri">
+					<svg class="dial-control__ring" width="148" height="148" viewBox="0 0 120 120">
+						<circle class="dial-control__track" cx="60" cy="60" r="52"
+							transform="rotate(135 60 60)" />
+						<circle class="dial-control__fill" cx="60" cy="60" r="52"
+							transform="rotate(135 60 60)" />
+					</svg>
+					<div class="dial-control__center">
+						<span class="dial-control__value">50%</span>
+						<span class="dial-control__label">Brightness</span>
+					</div>
+				</div>
+			</div>
+
+			<!-- Effect + Color cards (2-column) -->
+			<div class="home-cards">
+				<article class="control-card control-card--compact control-card--interactive" id="card-effect">
+					<div class="info-card__icon">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+							<path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/>
+						</svg>
+					</div>
+					<div class="info-card__value" id="fx-name">Solid</div>
+					<div class="info-card__detail" id="fx-detail">Effect</div>
+				</article>
+				<article class="control-card control-card--compact control-card--interactive" id="card-color">
+					<div class="info-card__swatch" id="color-swatch"></div>
+					<div class="info-card__value" id="color-name">—</div>
+					<div class="info-card__detail" id="pal-name">Color</div>
+				</article>
+			</div>
+
+			<!-- Audio Reactive (conditional) -->
+			<div class="home-audio" id="audio-card">
+				<article class="control-card control-card--compact control-card--interactive">
+					<div class="control-card__header">
+						<h3 class="control-card__title">Audio Reactive</h3>
+						<div class="audio-card__bars" id="audio-bars" aria-hidden="true">
+							<div class="audio-card__bar" style="height:30%"></div>
+							<div class="audio-card__bar" style="height:60%"></div>
+							<div class="audio-card__bar" style="height:90%"></div>
+							<div class="audio-card__bar" style="height:50%"></div>
+							<div class="audio-card__bar" style="height:70%"></div>
+						</div>
+					</div>
+					<div class="info-card__detail">Tap to configure sound response</div>
+				</article>
+			</div>
+
+			<!-- Favorite Presets -->
+			<section class="home-presets" id="presets-section">
+				<div class="home-presets__header">
+					<span class="type-overline">Favorites</span>
+				</div>
+				<div class="preset-scroll" id="preset-scroll">
+					<div class="preset-scroll--empty">
+						<span class="preset-scroll__empty">No favorite presets yet</span>
+					</div>
+				</div>
+			</section>
+
+			<!-- Transition Control -->
+			<section class="home-section" id="transition-section">
+				<div class="precision-slider">
+					<div class="precision-slider__label">
+						<span class="precision-slider__name">Transition</span>
+						<span class="precision-slider__value" id="home-trans-val">0.7s</span>
+					</div>
+					<div class="precision-slider__track">
+						<div class="precision-slider__fill" id="home-trans-fill" style="width:2.7%"></div>
+					</div>
+					<input type="range" id="home-trans" min="0" max="255" value="7" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+				</div>
+			</section>
+
+			<!-- Segments Summary -->
+			<section class="home-section" id="segments-section" style="display:none">
+				<div class="home-presets__header">
+					<span class="type-overline">Segments</span>
+				</div>
+				<div class="segments-summary" id="segments-summary"></div>
+			</section>
+
+			<!-- Device Status -->
+			<footer class="home-device" id="device-row">
+				<span class="status-dot status-dot--online" id="device-status-dot"></span>
+				<div class="home-device__info">
+					<div class="home-device__name" id="device-row-name">WLED</div>
+					<div class="home-device__meta">
+						<span id="device-ip">—</span>
+						<span>·</span>
+						<span id="device-leds">0 LEDs</span>
+						<span>·</span>
+						<div class="home-device__signal" id="device-signal">
+							<div class="home-device__signal-bar" style="height:25%"></div>
+							<div class="home-device__signal-bar" style="height:50%"></div>
+							<div class="home-device__signal-bar" style="height:75%"></div>
+							<div class="home-device__signal-bar" style="height:100%"></div>
+						</div>
+					</div>
+				</div>
+			</footer>
+
+		</div>
+	</section>
+
+	<!-- Placeholder pages — content added in later phases -->
+	<!-- =================== EFFECTS =================== -->
+	<section class="page" id="page-effects">
+
+		<!-- Hero Preview (shared canvas, shows live effect) -->
+		<section class="hero-preview" aria-label="Effect Preview">
+			<div class="hero-preview__canvas">
+				<canvas id="fx-hero-canvas"></canvas>
+			</div>
+			<div class="hero-preview__glow" aria-hidden="true"></div>
+			<div class="hero-preview__info">
+				<span class="hero-preview__label" id="fx-hero-name">—</span>
+				<span class="hero-preview__meta" id="fx-hero-meta"></span>
+			</div>
+		</section>
+
+		<div class="fx-content">
+
+			<!-- Filter tabs -->
+			<div class="fx-filters">
+				<div class="pill-toggle" id="fx-filter-tabs" role="tablist">
+					<button class="pill-toggle__option pill-toggle__option--active" data-filter="all" role="tab">All</button>
+					<button class="pill-toggle__option" data-filter="favorites" role="tab">Favorites</button>
+					<button class="pill-toggle__option" data-filter="type" role="tab">By Type</button>
+				</div>
+
+				<!-- Type sub-filter (hidden unless By Type is active) -->
+				<div class="pill-toggle" id="fx-type-tabs" role="tablist" style="display:none">
+					<button class="pill-toggle__option pill-toggle__option--active" data-type="all" role="tab">All</button>
+					<button class="pill-toggle__option" data-type="1d" role="tab">1D</button>
+					<button class="pill-toggle__option" data-type="2d" role="tab">2D</button>
+					<button class="pill-toggle__option" data-type="audio" role="tab">Audio</button>
+				</div>
+
+				<!-- Search -->
+				<div class="search-bar" id="fx-search-wrap">
+					<svg class="search-bar__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+						<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+					</svg>
+					<input class="search-bar__input" id="fx-search" type="text" placeholder="Search effects..." autocomplete="off" spellcheck="false">
+					<button class="search-bar__clear" id="fx-search-clear" aria-label="Clear search">&times;</button>
+				</div>
+			</div>
+
+			<!-- Effect list (populated by JS) -->
+			<div class="fx-list" id="fx-list" role="listbox" aria-label="Effects">
+				<div class="fx-empty">Loading effects...</div>
+			</div>
+
+		</div>
+	</section>
+
+	<!-- Effect Settings Bottom Sheet -->
+	<div class="bottom-sheet" id="sheet-fx" role="dialog" aria-modal="true" aria-label="Effect Settings">
+		<div class="bottom-sheet__backdrop"></div>
+		<div class="bottom-sheet__panel">
+			<div class="bottom-sheet__handle" aria-hidden="true"></div>
+			<div class="bottom-sheet__header">
+				<h2 class="bottom-sheet__title" id="fx-sheet-title">Effect Settings</h2>
+				<button class="bottom-sheet__close" aria-label="Close">&times;</button>
+			</div>
+			<div class="bottom-sheet__content">
+				<div class="fx-settings" id="fx-settings">
+					<!-- Speed -->
+					<div class="fx-settings__section">
+						<div class="precision-slider" id="fx-slider-speed">
+							<div class="precision-slider__label">
+								<span class="precision-slider__name" id="fx-speed-label">Speed</span>
+								<span class="precision-slider__value" id="fx-speed-val">0</span>
+							</div>
+							<div class="precision-slider__track">
+								<div class="precision-slider__fill" id="fx-speed-fill"></div>
+							</div>
+							<input type="range" id="fx-speed" min="0" max="255" value="128" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+						</div>
+						<!-- Intensity -->
+						<div class="precision-slider" id="fx-slider-intensity">
+							<div class="precision-slider__label">
+								<span class="precision-slider__name" id="fx-intensity-label">Intensity</span>
+								<span class="precision-slider__value" id="fx-intensity-val">0</span>
+							</div>
+							<div class="precision-slider__track">
+								<div class="precision-slider__fill" id="fx-intensity-fill"></div>
+							</div>
+							<input type="range" id="fx-intensity" min="0" max="255" value="128" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+						</div>
+					</div>
+
+					<!-- Advanced section (custom sliders + options) -->
+					<button class="fx-advanced-toggle" id="fx-advanced-btn">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+						<span>Advanced</span>
+					</button>
+					<div class="fx-advanced-content" id="fx-advanced">
+						<!-- Custom sliders (c1, c2, c3) — dynamically shown/hidden -->
+						<div class="precision-slider" id="fx-slider-c1" style="display:none">
+							<div class="precision-slider__label">
+								<span class="precision-slider__name" id="fx-c1-label">Custom 1</span>
+								<span class="precision-slider__value" id="fx-c1-val">0</span>
+							</div>
+							<div class="precision-slider__track">
+								<div class="precision-slider__fill" id="fx-c1-fill"></div>
+							</div>
+							<input type="range" id="fx-c1" min="0" max="255" value="0" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+						</div>
+						<div class="precision-slider" id="fx-slider-c2" style="display:none">
+							<div class="precision-slider__label">
+								<span class="precision-slider__name" id="fx-c2-label">Custom 2</span>
+								<span class="precision-slider__value" id="fx-c2-val">0</span>
+							</div>
+							<div class="precision-slider__track">
+								<div class="precision-slider__fill" id="fx-c2-fill"></div>
+							</div>
+							<input type="range" id="fx-c2" min="0" max="255" value="0" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+						</div>
+						<div class="precision-slider" id="fx-slider-c3" style="display:none">
+							<div class="precision-slider__label">
+								<span class="precision-slider__name" id="fx-c3-label">Custom 3</span>
+								<span class="precision-slider__value" id="fx-c3-val">0</span>
+							</div>
+							<div class="precision-slider__track">
+								<div class="precision-slider__fill" id="fx-c3-fill"></div>
+							</div>
+							<input type="range" id="fx-c3" min="0" max="31" value="0" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+						</div>
+						<!-- Option checkboxes (o1, o2, o3) — dynamically shown/hidden -->
+						<div class="fx-option" id="fx-opt-o1" style="display:none">
+							<span class="fx-option__label" id="fx-o1-label">Option 1</span>
+							<label class="toggle-switch">
+								<input type="checkbox" id="fx-o1">
+								<span class="toggle-switch__track"></span>
+							</label>
+						</div>
+						<div class="fx-option" id="fx-opt-o2" style="display:none">
+							<span class="fx-option__label" id="fx-o2-label">Option 2</span>
+							<label class="toggle-switch">
+								<input type="checkbox" id="fx-o2">
+								<span class="toggle-switch__track"></span>
+							</label>
+						</div>
+						<div class="fx-option" id="fx-opt-o3" style="display:none">
+							<span class="fx-option__label" id="fx-o3-label">Option 3</span>
+							<label class="toggle-switch">
+								<input type="checkbox" id="fx-o3">
+								<span class="toggle-switch__track"></span>
+							</label>
+						</div>
+					</div>
+
+					<!-- Palette shortcut -->
+					<button class="control-card control-card--compact control-card--interactive" id="fx-palette-link" style="width:100%;text-align:left">
+						<div class="info-card__detail">Palette</div>
+						<div class="info-card__value" id="fx-palette-name">Default</div>
+					</button>
+				</div>
+			</div>
+		</div>
+	</div>
+	<section class="page" id="page-color">
+		<div class="color-content">
+			<!-- Color slots -->
+			<div class="color-slots" id="color-slots">
+				<button class="color-slot color-slot--active" data-slot="0" aria-label="Color 1">
+					<span class="color-slot__swatch" id="color-slot-0"></span>
+					<span class="color-slot__label">1</span>
+				</button>
+				<button class="color-slot" data-slot="1" aria-label="Color 2">
+					<span class="color-slot__swatch" id="color-slot-1"></span>
+					<span class="color-slot__label">2</span>
+				</button>
+				<button class="color-slot" data-slot="2" aria-label="Color 3">
+					<span class="color-slot__swatch" id="color-slot-2"></span>
+					<span class="color-slot__label">3</span>
+				</button>
+			</div>
+
+			<!-- Color input mode toggle -->
+			<div class="color-mode-toggle">
+				<div class="pill-toggle pill-toggle--sm" id="color-mode-pills">
+					<button class="pill-toggle__option pill-toggle__option--active" data-color-mode="wheel">Wheel</button>
+					<button class="pill-toggle__option" data-color-mode="rgb">RGB</button>
+					<button class="pill-toggle__option" data-color-mode="hsv">HSV</button>
+					<button class="pill-toggle__option" data-color-mode="hex">Hex</button>
+				</div>
+			</div>
+
+			<!-- Color wheel (always visible) -->
+			<div class="color-picker" id="color-picker">
+				<canvas class="color-picker__canvas" id="color-canvas" width="280" height="280"></canvas>
+				<div class="color-picker__cursor" id="color-cursor"></div>
+			</div>
+
+			<!-- Mode: Wheel — hue slider only -->
+			<div class="color-mode-group" id="color-mode-wheel">
+				<div class="precision-slider" id="color-hue-wrap">
+					<div class="precision-slider__label">
+						<span class="precision-slider__name">Hue</span>
+						<span class="precision-slider__value" id="color-hue-val">0°</span>
+					</div>
+					<div class="precision-slider__track color-hue-track">
+						<div class="precision-slider__fill" id="color-hue-fill"></div>
+					</div>
+					<input type="range" id="color-hue" min="0" max="359" value="0" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+				</div>
+			</div>
+
+			<!-- Mode: RGB sliders -->
+			<div class="color-mode-group" id="color-mode-rgb" style="display:none">
+				<div class="precision-slider">
+					<div class="precision-slider__label">
+						<span class="precision-slider__name">Red</span>
+						<span class="precision-slider__value" id="color-r-val">0</span>
+					</div>
+					<div class="precision-slider__track color-r-track">
+						<div class="precision-slider__fill" id="color-r-fill"></div>
+					</div>
+					<input type="range" id="color-r" min="0" max="255" value="0" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+				</div>
+				<div class="precision-slider">
+					<div class="precision-slider__label">
+						<span class="precision-slider__name">Green</span>
+						<span class="precision-slider__value" id="color-g-val">0</span>
+					</div>
+					<div class="precision-slider__track color-g-track">
+						<div class="precision-slider__fill" id="color-g-fill"></div>
+					</div>
+					<input type="range" id="color-g" min="0" max="255" value="0" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+				</div>
+				<div class="precision-slider">
+					<div class="precision-slider__label">
+						<span class="precision-slider__name">Blue</span>
+						<span class="precision-slider__value" id="color-b-val">0</span>
+					</div>
+					<div class="precision-slider__track color-b-track">
+						<div class="precision-slider__fill" id="color-b-fill"></div>
+					</div>
+					<input type="range" id="color-b" min="0" max="255" value="0" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+				</div>
+			</div>
+
+			<!-- Mode: HSV sliders -->
+			<div class="color-mode-group" id="color-mode-hsv" style="display:none">
+				<div class="precision-slider">
+					<div class="precision-slider__label">
+						<span class="precision-slider__name">Hue</span>
+						<span class="precision-slider__value" id="color-hsv-h-val">0°</span>
+					</div>
+					<div class="precision-slider__track color-hue-track">
+						<div class="precision-slider__fill"></div>
+					</div>
+					<input type="range" id="color-hsv-h" min="0" max="359" value="0" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+				</div>
+				<div class="precision-slider">
+					<div class="precision-slider__label">
+						<span class="precision-slider__name">Saturation</span>
+						<span class="precision-slider__value" id="color-hsv-s-val">0%</span>
+					</div>
+					<div class="precision-slider__track color-sat-track" id="color-sat-track">
+						<div class="precision-slider__fill" id="color-hsv-s-fill"></div>
+					</div>
+					<input type="range" id="color-hsv-s" min="0" max="100" value="0" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+				</div>
+				<div class="precision-slider">
+					<div class="precision-slider__label">
+						<span class="precision-slider__name">Value</span>
+						<span class="precision-slider__value" id="color-hsv-v-val">0%</span>
+					</div>
+					<div class="precision-slider__track color-val-track" id="color-val-track">
+						<div class="precision-slider__fill" id="color-hsv-v-fill"></div>
+					</div>
+					<input type="range" id="color-hsv-v" min="0" max="100" value="0" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+				</div>
+			</div>
+
+			<!-- Mode: Hex input -->
+			<div class="color-mode-group" id="color-mode-hex" style="display:none">
+				<div class="color-hex-wrap">
+					<div class="color-hex-input-row">
+						<span class="color-hex-prefix">#</span>
+						<input type="text" id="color-hex" class="color-hex-input" maxlength="6" placeholder="FF0000" spellcheck="false" autocomplete="off">
+					</div>
+					<div class="color-hex-preview" id="color-hex-preview"></div>
+				</div>
+			</div>
+
+			<!-- White channel (if supported) -->
+			<div class="precision-slider" id="color-white-wrap" style="display:none">
+				<div class="precision-slider__label">
+					<span class="precision-slider__name">White</span>
+					<span class="precision-slider__value" id="color-white-val">0</span>
+				</div>
+				<div class="precision-slider__track">
+					<div class="precision-slider__fill" id="color-white-fill"></div>
+				</div>
+				<input type="range" id="color-white" min="0" max="255" value="0" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+			</div>
+
+			<!-- CCT (correlated color temperature, conditional) -->
+			<div class="precision-slider" id="color-cct-wrap" style="display:none">
+				<div class="precision-slider__label">
+					<span class="precision-slider__name">Color Temperature</span>
+					<span class="precision-slider__value" id="color-cct-val">127</span>
+				</div>
+				<div class="precision-slider__track">
+					<div class="precision-slider__fill" id="color-cct-fill" style="width:50%"></div>
+				</div>
+				<input type="range" id="color-cct" min="0" max="255" value="127" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+			</div>
+
+			<!-- Palette selector -->
+			<div class="color-palettes">
+				<!-- Active palette hero banner -->
+				<div class="color-palette-hero" id="color-palette-preview">
+					<canvas class="color-palette-hero__canvas" id="color-palette-preview-canvas"></canvas>
+					<div class="color-palette-hero__overlay">
+						<span class="color-palette-hero__label">Active Palette</span>
+						<span class="color-palette-hero__name" id="color-active-pal">Default</span>
+					</div>
+				</div>
+				<div class="color-palette-list" id="color-palette-list" role="listbox">
+					<div class="fx-empty">Loading palettes...</div>
+				</div>
+			</div>
+		</div>
+	</section>
+	<section class="page" id="page-presets">
+		<div class="presets-content">
+			<!-- Quick-load bar -->
+			<div class="presets-quickload" id="presets-quickload">
+				<span class="type-overline">Quick Load</span>
+				<div class="preset-scroll" id="presets-ql-scroll"></div>
+			</div>
+
+			<!-- All presets grid -->
+			<div class="presets-section">
+				<div class="presets-section__header">
+					<span class="type-overline">All Presets</span>
+					<button class="presets-add-btn" id="presets-save-btn" aria-label="Save preset">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+						<span>Save</span>
+					</button>
+				</div>
+				<div class="presets-grid" id="presets-grid">
+					<div class="fx-empty">Loading presets...</div>
+				</div>
+			</div>
+		</div>
+	</section>
+	<!-- =================== AUDIO =================== -->
+	<section class="page" id="page-audio">
+		<div class="audio-content">
+
+			<!-- Audio Hero Visualization -->
+			<div class="audio-hero" id="audio-hero">
+				<div class="audio-visualizer" id="audio-viz">
+					<div class="audio-viz__bar"></div>
+					<div class="audio-viz__bar"></div>
+					<div class="audio-viz__bar"></div>
+					<div class="audio-viz__bar"></div>
+					<div class="audio-viz__bar"></div>
+					<div class="audio-viz__bar"></div>
+					<div class="audio-viz__bar"></div>
+					<div class="audio-viz__bar"></div>
+					<div class="audio-viz__bar"></div>
+					<div class="audio-viz__bar"></div>
+					<div class="audio-viz__bar"></div>
+					<div class="audio-viz__bar"></div>
+					<div class="audio-viz__bar"></div>
+					<div class="audio-viz__bar"></div>
+					<div class="audio-viz__bar"></div>
+					<div class="audio-viz__bar"></div>
+				</div>
+				<div class="audio-hero__label" id="audio-hero-label">
+					<span class="audio-hero__state" id="audio-state-text">Audio Inactive</span>
+				</div>
+			</div>
+
+			<!-- Audio Source Control -->
+			<section class="audio-section">
+				<span class="type-overline">Source</span>
+				<div class="pill-toggle audio-source-toggle" id="audio-source-toggle" role="tablist">
+					<button class="pill-toggle__option pill-toggle__option--active" data-src="0" role="tab">Off</button>
+					<button class="pill-toggle__option" data-src="1" role="tab">Mic</button>
+					<button class="pill-toggle__option" data-src="2" role="tab">Line In</button>
+				</div>
+			</section>
+
+			<!-- Audio Controls -->
+			<section class="audio-section">
+				<span class="type-overline">Controls</span>
+				<div class="audio-controls">
+					<!-- Gain / Sensitivity -->
+					<div class="precision-slider" id="audio-gain-wrap">
+						<div class="precision-slider__label">
+							<span class="precision-slider__name">Gain</span>
+							<span class="precision-slider__value" id="audio-gain-val">128</span>
+						</div>
+						<div class="precision-slider__track">
+							<div class="precision-slider__fill" id="audio-gain-fill" style="width:50%"></div>
+						</div>
+						<input type="range" id="audio-gain" min="0" max="255" value="128" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+					</div>
+					<!-- AGC Mode -->
+					<div class="fx-option">
+						<span class="fx-option__label">Auto Gain Control</span>
+						<label class="toggle-switch">
+							<input type="checkbox" id="audio-agc">
+							<span class="toggle-switch__track"></span>
+						</label>
+					</div>
+				</div>
+			</section>
+
+			<!-- Audio Status Summary -->
+			<section class="audio-section">
+				<span class="type-overline">Status</span>
+				<article class="control-card control-card--compact audio-status-card" id="audio-status-card">
+					<div class="audio-status-row">
+						<span class="audio-status-row__label">State</span>
+						<span class="audio-status-row__value" id="audio-st-state">
+							<span class="status-dot" id="audio-st-dot"></span>
+							Inactive
+						</span>
+					</div>
+					<div class="audio-status-row">
+						<span class="audio-status-row__label">Source</span>
+						<span class="audio-status-row__value" id="audio-st-source">None</span>
+					</div>
+					<div class="audio-status-row">
+						<span class="audio-status-row__label">Signal</span>
+						<span class="audio-status-row__value" id="audio-st-signal">—</span>
+					</div>
+				</article>
+			</section>
+
+		</div>
+	</section>
+
+	<!-- =================== DEVICES =================== -->
+	<section class="page" id="page-devices">
+		<div class="devices-content">
+
+			<!-- Current Device Hero Card -->
+			<article class="device-hero" id="device-hero">
+				<div class="device-hero__header">
+					<div class="device-hero__identity">
+						<span class="device-hero__name" id="dev-hero-name">WLED</span>
+						<span class="device-hero__ip" id="dev-hero-ip">—</span>
+					</div>
+					<div class="device-hero__signal-wrap">
+						<div class="home-device__signal" id="dev-hero-signal">
+							<div class="home-device__signal-bar"></div>
+							<div class="home-device__signal-bar"></div>
+							<div class="home-device__signal-bar"></div>
+							<div class="home-device__signal-bar"></div>
+						</div>
+					</div>
+				</div>
+
+				<div class="device-hero__stats">
+					<div class="device-stat">
+						<span class="device-stat__value" id="dev-hero-leds">0</span>
+						<span class="device-stat__label">LEDs</span>
+					</div>
+					<div class="device-stat">
+						<span class="device-stat__value" id="dev-hero-uptime">—</span>
+						<span class="device-stat__label">Uptime</span>
+					</div>
+					<div class="device-stat">
+						<span class="device-stat__value" id="dev-hero-ver">—</span>
+						<span class="device-stat__label">Version</span>
+					</div>
+					<div class="device-stat">
+						<span class="device-stat__value" id="dev-hero-heap">—</span>
+						<span class="device-stat__label">Memory</span>
+					</div>
+				</div>
+
+				<div class="device-hero__chips">
+					<span class="device-chip device-chip--active" id="dev-chip-conn">
+						<span class="device-chip__dot"></span>
+						Connected
+					</span>
+					<label class="device-chip" id="dev-chip-sync-send">
+						<input type="checkbox" id="sync-send-toggle" class="device-chip__input" aria-label="Toggle sync send">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" width="12" height="12"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/></svg>
+						Send
+					</label>
+					<label class="device-chip" id="dev-chip-sync-recv">
+						<input type="checkbox" id="sync-recv-toggle" class="device-chip__input" aria-label="Toggle sync receive">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" width="12" height="12"><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
+						Receive
+					</label>
+					<div class="pill-toggle pill-toggle--sm" id="dev-udp-mode" role="group" aria-label="UDP send mode" style="margin-left:auto">
+						<button class="pill-toggle__option pill-toggle__option--active" id="udp-mode-effect" type="button">Effect</button>
+						<button class="pill-toggle__option" id="udp-mode-pixel" type="button">Pixel</button>
+					</div>
+				</div>
+			</article>
+
+			<!-- Network Devices Section -->
+			<section class="devices-section">
+				<div class="devices-section__header">
+					<span class="type-overline">Network</span>
+					<button class="devices-refresh" id="dev-refresh" aria-label="Refresh devices">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+							<path d="M21.5 2v6h-6"/><path d="M2.5 22v-6h6"/>
+							<path d="M2.81 10A10 10 0 0118.78 4.22L21.5 8"/>
+							<path d="M21.19 14a10 10 0 01-15.97 5.78L2.5 16"/>
+						</svg>
+					</button>
+				</div>
+				<div class="devices-list" id="devices-list">
+					<div class="devices-empty" id="devices-empty">
+						<svg class="devices-empty__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+							<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+						</svg>
+						<span class="devices-empty__text">Scanning for devices...</span>
+					</div>
+				</div>
+			</section>
+
+		</div>
+	</section>
+	<section class="page" id="page-settings">
+		<div class="settings-content">
+			<div class="settings-group">
+				<span class="type-overline">Device</span>
+				<div class="settings-item">
+					<span class="settings-item__label">Name</span>
+					<span class="settings-item__value" id="settings-name">WLED</span>
+				</div>
+				<div class="settings-item">
+					<span class="settings-item__label">Version</span>
+					<span class="settings-item__value" id="settings-ver">—</span>
+				</div>
+				<div class="settings-item">
+					<span class="settings-item__label">Architecture</span>
+					<span class="settings-item__value" id="settings-arch">—</span>
+				</div>
+				<div class="settings-item">
+					<span class="settings-item__label">IP Address</span>
+					<span class="settings-item__value" id="settings-ip">—</span>
+				</div>
+				<div class="settings-item">
+					<span class="settings-item__label">MAC Address</span>
+					<span class="settings-item__value" id="settings-mac">—</span>
+				</div>
+				<div class="settings-item">
+					<span class="settings-item__label">Free Heap</span>
+					<span class="settings-item__value" id="settings-heap">—</span>
+				</div>
+				<div class="settings-item">
+					<span class="settings-item__label">Uptime</span>
+					<span class="settings-item__value" id="settings-uptime">—</span>
+				</div>
+			</div>
+
+			<div class="settings-group">
+				<span class="type-overline">LED Hardware</span>
+				<div class="settings-item">
+					<span class="settings-item__label">Total LEDs</span>
+					<span class="settings-item__value" id="settings-leds">—</span>
+				</div>
+				<div class="settings-item">
+					<span class="settings-item__label">Max Segments</span>
+					<span class="settings-item__value" id="settings-maxseg">—</span>
+				</div>
+				<div class="settings-item">
+					<span class="settings-item__label">Max Power</span>
+					<span class="settings-item__value" id="settings-maxpwr">—</span>
+				</div>
+				<div class="settings-item" id="settings-rgbw-row">
+					<span class="settings-item__label">Capabilities</span>
+					<span class="settings-item__value" id="settings-caps">—</span>
+				</div>
+			</div>
+
+			<div class="settings-group">
+				<span class="type-overline">Configuration</span>
+				<button class="control-card control-card--compact control-card--interactive settings-link" data-settings="wifi" style="width:100%;text-align:left">
+					<div class="info-card__value">WiFi &amp; Network</div>
+					<div class="info-card__detail">Configure wireless settings</div>
+				</button>
+				<button class="control-card control-card--compact control-card--interactive settings-link" data-settings="leds" style="width:100%;text-align:left">
+					<div class="info-card__value">LED Preferences</div>
+					<div class="info-card__detail">Output configuration, brightness limits</div>
+				</button>
+				<button class="control-card control-card--compact control-card--interactive settings-link" data-settings="ui" style="width:100%;text-align:left">
+					<div class="info-card__value">User Interface</div>
+					<div class="info-card__detail">Theme, default page, animations</div>
+				</button>
+				<button class="control-card control-card--compact control-card--interactive settings-link" data-settings="sync" style="width:100%;text-align:left">
+					<div class="info-card__value">Sync &amp; Discovery</div>
+					<div class="info-card__detail">E1.31, MQTT, Alexa, Philips Hue</div>
+				</button>
+				<button class="control-card control-card--compact control-card--interactive settings-link" data-settings="time" style="width:100%;text-align:left">
+					<div class="info-card__value">Time &amp; Macros</div>
+					<div class="info-card__detail">NTP, schedules, button actions</div>
+				</button>
+				<button class="control-card control-card--compact control-card--interactive settings-link" data-settings="sec" style="width:100%;text-align:left">
+					<div class="info-card__value">Security &amp; Updates</div>
+					<div class="info-card__detail">OTA, lock settings, backup</div>
+				</button>
+			</div>
+
+			<div class="settings-group" id="settings-advanced-group">
+				<span class="type-overline">Advanced</span>
+				<button class="control-card control-card--compact control-card--interactive settings-link" data-settings="pin" style="width:100%;text-align:left">
+					<div class="info-card__value">Pin Configuration</div>
+					<div class="info-card__detail">GPIO pin assignments</div>
+				</button>
+				<button class="control-card control-card--compact control-card--interactive settings-link" data-settings="um" id="settings-um-btn" style="width:100%;text-align:left">
+					<div class="info-card__value">Usermods</div>
+					<div class="info-card__detail">Installed usermod settings</div>
+				</button>
+				<button class="control-card control-card--compact control-card--interactive settings-link" data-settings="2D" id="settings-2d-btn" style="width:100%;text-align:left;display:none">
+					<div class="info-card__value">2D Configuration</div>
+					<div class="info-card__detail">Matrix layout and mapping</div>
+				</button>
+				<button class="control-card control-card--compact control-card--interactive settings-link" data-settings="dmx" style="width:100%;text-align:left">
+					<div class="info-card__value">DMX Output</div>
+					<div class="info-card__detail">DMX channel configuration</div>
+				</button>
+			</div>
+
+			<div class="settings-group">
+				<button class="control-card control-card--compact control-card--interactive" id="settings-reboot" style="width:100%;text-align:center">
+					<div class="info-card__value" style="color:var(--status-warning)">Reboot Device</div>
+				</button>
+			</div>
+		</div>
+	</section>
+
+</main>
+
+<!-- ===== BOTTOM NAVIGATION ===== -->
+<nav class="action-bar" role="toolbar" aria-label="Main navigation">
+	<button class="action-bar__item action-bar__item--active" data-page="home" aria-label="Home">
+		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M3 12l9-9 9 9"/><path d="M5 10v10a1 1 0 001 1h3v-6h6v6h3a1 1 0 001-1V10"/>
+		</svg>
+		<span class="action-bar__label">Home</span>
+	</button>
+	<button class="action-bar__item" data-page="effects" aria-label="Effects">
+		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/>
+		</svg>
+		<span class="action-bar__label">Effects</span>
+	</button>
+	<button class="action-bar__item" data-page="color" aria-label="Color">
+		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/>
+		</svg>
+		<span class="action-bar__label">Color</span>
+	</button>
+	<button class="action-bar__item" data-page="presets" aria-label="Presets">
+		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+			<path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/>
+		</svg>
+		<span class="action-bar__label">Presets</span>
+	</button>
+	<button class="action-bar__item" id="btn-more" aria-label="More">
+		<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+			<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+		</svg>
+		<span class="action-bar__label">More</span>
+	</button>
+</nav>
+
+<!-- ===== MORE MENU (Bottom Sheet) ===== -->
+<div class="bottom-sheet" id="sheet-more" role="dialog" aria-modal="true" aria-label="More options">
+	<div class="bottom-sheet__backdrop"></div>
+	<div class="bottom-sheet__panel">
+		<div class="bottom-sheet__handle" aria-hidden="true"></div>
+		<div class="bottom-sheet__content" style="display:flex;flex-direction:column;gap:var(--space-2);padding-top:var(--space-2)">
+			<button class="control-card control-card--compact control-card--interactive" data-page="audio" id="more-audio" style="text-align:left;width:100%">
+				<div class="info-card__value">Audio</div>
+				<div class="info-card__detail">Sound-reactive settings</div>
+			</button>
+			<button class="control-card control-card--compact control-card--interactive" data-page="devices" style="text-align:left;width:100%">
+				<div class="info-card__value">Devices</div>
+				<div class="info-card__detail">Manage connected devices</div>
+			</button>
+			<button class="control-card control-card--compact control-card--interactive" data-page="settings" style="text-align:left;width:100%">
+				<div class="info-card__value">Settings</div>
+				<div class="info-card__detail">Network, LED hardware, advanced</div>
+			</button>
+			<button class="control-card control-card--compact control-card--interactive" id="more-classic" style="text-align:left;width:100%">
+				<div class="info-card__value">Classic UI</div>
+				<div class="info-card__detail">Open the original WLED interface</div>
+			</button>
+		</div>
+	</div>
+</div>
+
+<!-- ===== NIGHT LIGHT BOTTOM SHEET ===== -->
+<div class="bottom-sheet" id="sheet-nightlight" role="dialog" aria-modal="true" aria-label="Night Light">
+	<div class="bottom-sheet__backdrop"></div>
+	<div class="bottom-sheet__panel">
+		<div class="bottom-sheet__handle" aria-hidden="true"></div>
+		<div class="bottom-sheet__header">
+			<h2 class="bottom-sheet__title">Night Light</h2>
+			<button class="bottom-sheet__close" aria-label="Close">&times;</button>
+		</div>
+		<div class="bottom-sheet__content">
+			<!-- Night light mode -->
+			<div style="margin-bottom:var(--space-4)">
+				<span class="type-overline" style="margin-bottom:var(--space-2);display:block">Mode</span>
+				<div class="pill-toggle" id="nl-mode-toggle" role="tablist">
+					<button class="pill-toggle__option" data-nlmode="0" role="tab">Instant</button>
+					<button class="pill-toggle__option pill-toggle__option--active" data-nlmode="1" role="tab">Fade</button>
+					<button class="pill-toggle__option" data-nlmode="2" role="tab">Color Fade</button>
+					<button class="pill-toggle__option" data-nlmode="3" role="tab">Sunrise</button>
+				</div>
+			</div>
+			<div class="precision-slider" style="margin-bottom:var(--space-5)">
+				<div class="precision-slider__label">
+					<span class="precision-slider__name">Duration</span>
+					<span class="precision-slider__value" id="nl-dur-val">60 min</span>
+				</div>
+				<div class="precision-slider__track">
+					<div class="precision-slider__fill" id="nl-dur-fill" style="width:50%"></div>
+				</div>
+				<input type="range" id="nl-dur" min="1" max="120" value="60" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+			</div>
+			<div class="precision-slider">
+				<div class="precision-slider__label">
+					<span class="precision-slider__name">Target Brightness</span>
+					<span class="precision-slider__value" id="nl-tbri-val">0</span>
+				</div>
+				<div class="precision-slider__track">
+					<div class="precision-slider__fill" id="nl-tbri-fill" style="width:0%"></div>
+				</div>
+				<input type="range" id="nl-tbri" min="0" max="255" value="0" style="width:100%;opacity:0;position:absolute;height:24px;cursor:pointer">
+			</div>
+			<!-- Night light remaining indicator -->
+			<div class="fx-option" id="nl-status-row" style="display:none">
+				<span class="fx-option__label">Remaining</span>
+				<span id="nl-remaining">—</span>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- ===== SAVE PRESET BOTTOM SHEET ===== -->
+<div class="bottom-sheet" id="sheet-save-preset" role="dialog" aria-modal="true" aria-label="Save Preset">
+	<div class="bottom-sheet__backdrop"></div>
+	<div class="bottom-sheet__panel">
+		<div class="bottom-sheet__handle" aria-hidden="true"></div>
+		<div class="bottom-sheet__header">
+			<h2 class="bottom-sheet__title">Save Preset</h2>
+			<button class="bottom-sheet__close" aria-label="Close">&times;</button>
+		</div>
+		<div class="bottom-sheet__content">
+			<input type="text" class="preset-save-input" id="preset-save-name" placeholder="Preset name..." maxlength="32" autocomplete="off" spellcheck="false">
+			<div class="fx-option" style="margin-top:var(--space-4)">
+				<span class="fx-option__label">Quick Load (favorite)</span>
+				<label class="toggle-switch">
+					<input type="checkbox" id="preset-save-ql" checked>
+					<span class="toggle-switch__track"></span>
+				</label>
+			</div>
+			<div class="preset-save-actions">
+				<button class="preset-save-btn--secondary" id="preset-save-cancel">Cancel</button>
+				<button class="preset-save-btn--primary" id="preset-save-confirm">Save</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- ===== SCRIPTS ===== -->
+<script src="../skin/api.js"></script>
+<script src="../skin/primitives.js"></script>
+<script>
+"use strict";
+
+(function() {
+	// DOM references (cached once)
+	var $ = function(id) { return document.getElementById(id); };
+
+	var elPower     = $("btn-power");
+	var elHeaderBri = $("header-bri");
+	var elDevName   = $("device-name");
+	var elStateLabel = $("state-label");
+	var elStateDot  = $("state-dot");
+	var elHeroCanvas = $("hero-canvas");
+	var elHeroEffect = $("hero-effect");
+	var elHeroMeta  = $("hero-meta");
+	var elFxName    = $("fx-name");
+	var elFxDetail  = $("fx-detail");
+	var elColorSwatch = $("color-swatch");
+	var elColorName = $("color-name");
+	var elPalName   = $("pal-name");
+	var elAudioCard = $("audio-card");
+	var elPresetScroll = $("preset-scroll");
+	var elDevRowName = $("device-row-name");
+	var elDevIp     = $("device-ip");
+	var elDevLeds   = $("device-leds");
+	var elDevSignal = $("device-signal");
+	var elConnInd   = $("conn-ind");
+	var elMoreAudio = $("more-audio");
+	var elHomeTrans = $("home-trans");
+	var elSegSummary = $("segments-summary");
+	var elSegSection = $("segments-section");
+
+	// Brightness dial
+	var dial = null;
+
+	// Track debounce for brightness
+	var briTimer = null;
+
+	// Track color key for dynamic palette refresh
+	var _lastColKey = null;
+	var _palxDebounce = null;
+
+	function sendBrightness(val) {
+		clearTimeout(briTimer);
+		briTimer = setTimeout(function() {
+			PG.requestJson({v: true, bri: val});
+		}, 100);
+	}
+
+	// Effect name from ID
+	function effectName(fxId) {
+		var effs = PG.effects();
+		for (var i = 0; i < effs.length; i++) {
+			if (effs[i].id === fxId) return effs[i].name;
+		}
+		return "Effect " + fxId;
+	}
+
+	// Palette name from ID
+	function paletteName(palId) {
+		var pals = PG.palettes();
+		for (var i = 0; i < pals.length; i++) {
+			if (pals[i].id === palId) return pals[i].name;
+		}
+		return "Palette " + palId;
+	}
+
+	// RGB to hex
+	function rgbHex(r, g, b) {
+		return "#" + ((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1).toUpperCase();
+	}
+
+	/* ===== STATE UPDATE ===== */
+	function onStateUpdate(s) {
+		// Power
+		elPower.setAttribute("data-on", s.on ? "true" : "false");
+
+		// Brightness
+		var bri = s.bri || 0;
+		var briPct = Math.round(bri / 2.55);
+		if (dial) dial.setValue(bri);
+		if (document.activeElement !== elHeaderBri) {
+			elHeaderBri.value = bri;
+		}
+
+		// Drive layered glow from brightness + power
+		PG.updateGlowIntensity(bri, s.on);
+
+		// Primary segment
+		var seg = (s.seg && s.seg.length) ? s.seg[0] : null;
+		if (seg) {
+			var fxId = seg.fx || 0;
+			var palId = seg.pal || 0;
+			var name = effectName(fxId);
+			elHeroEffect.textContent = name;
+			elFxName.textContent = name;
+			elFxDetail.textContent = "Speed " + (seg.sx || 0) + " · Intensity " + (seg.ix || 0);
+			elHeroMeta.textContent = "Speed " + (seg.sx || 0) + " · Intensity " + (seg.ix || 0);
+			elStateLabel.textContent = s.on ? name : "Off";
+
+			// Color swatch
+			if (seg.col && seg.col[0]) {
+				var c = seg.col[0];
+				var hex = rgbHex(c[0]||0, c[1]||0, c[2]||0);
+				elColorSwatch.style.background = hex;
+				elColorName.textContent = hex;
+			}
+
+			// Refresh dynamic palette gradients (2-5 are color-derived) when colors change
+			var _ck = JSON.stringify(seg.col);
+			if (_ck !== _lastColKey) {
+				_lastColKey = _ck;
+				clearTimeout(_palxDebounce);
+				_palxDebounce = setTimeout(fetchPalxData, 300);
+			}
+
+			// Palette
+			elPalName.textContent = paletteName(palId);
+
+			// Hero canvas
+			PG.renderSegments(s.seg);
+			PG.updateLiveColor(s.seg);
+		}
+
+		// Active preset indicator
+		renderPresets(s);
+
+		// Transition slider
+		if (document.activeElement !== elHomeTrans) {
+			var tr = s.transition || 0;
+			elHomeTrans.value = tr;
+			$("home-trans-val").textContent = (tr / 10).toFixed(1) + "s";
+			$("home-trans-fill").style.width = (tr / 255 * 100) + "%";
+		}
+
+		// Segments summary (show if >1 segment)
+		if (s.seg && s.seg.length > 1) {
+			elSegSection.style.display = "";
+			var segHtml = "";
+			s.seg.forEach(function(seg, i) {
+				var col = seg.col && seg.col[0] ? seg.col[0] : [128,128,128];
+				var bg = "rgb(" + col[0] + "," + col[1] + "," + col[2] + ")";
+				segHtml += '<div class="segment-chip">';
+				segHtml += '<span class="segment-chip__swatch" style="background:' + bg + '"></span>';
+				segHtml += '<span class="segment-chip__text">Seg ' + i + ' (' + (seg.start||0) + '-' + (seg.stop||0) + ')</span>';
+				segHtml += '</div>';
+			});
+			elSegSummary.innerHTML = segHtml;
+		} else {
+			elSegSection.style.display = "none";
+		}
+
+		// Night light status
+		var nlRow = $("nl-status-row");
+		if (s.nl && s.nl.on && s.nl.rem >= 0) {
+			if (nlRow) { nlRow.style.display = ""; $("nl-remaining").textContent = s.nl.rem + " min"; }
+		} else {
+			if (nlRow) nlRow.style.display = "none";
+		}
+	}
+
+	function onInfoUpdate(i) {
+		elDevName.textContent = i.name || "WLED";
+		elDevRowName.textContent = i.name || "WLED";
+		elDevIp.textContent = i.ip || "—";
+		elDevLeds.textContent = ((i.leds && i.leds.count) || 0) + " LEDs";
+		document.title = i.name || "WLED";
+
+		// Signal bars
+		PG.renderSignalBars(elDevSignal, (i.wifi && i.wifi.signal) || 0);
+
+		// Audio reactive visibility
+		if (PG.hasAudio()) {
+			elAudioCard.classList.add("home-audio--visible");
+			if (elMoreAudio) elMoreAudio.classList.remove("hidden");
+		} else {
+			elAudioCard.classList.remove("home-audio--visible");
+			if (elMoreAudio) elMoreAudio.classList.add("hidden");
+		}
+
+		// 2D filter tab visibility
+		var fx2dTab = fxTypeTabs ? fxTypeTabs.querySelector('[data-type="2d"]') : null;
+		if (fx2dTab) fx2dTab.style.display = PG.has2D() ? "" : "none";
+
+		// Audio filter tab visibility
+		var fxAudioTab = fxTypeTabs ? fxTypeTabs.querySelector('[data-type="audio"]') : null;
+		if (fxAudioTab) fxAudioTab.style.display = PG.hasAudio() ? "" : "none";
+	}
+
+	/* ===== PRESETS ===== */
+	function renderPresets(s) {
+		var presets = PG.presets();
+		var keys = Object.keys(presets);
+		// Filter for favorites (have ql field)
+		var favs = keys.filter(function(k) {
+			return presets[k] && presets[k].ql;
+		}).slice(0, 8);
+
+		if (!favs.length) {
+			elPresetScroll.innerHTML = '<div class="preset-scroll--empty"><span class="preset-scroll__empty">No favorite presets yet</span></div>';
+			return;
+		}
+
+		var html = "";
+		favs.forEach(function(id) {
+			var p = presets[id];
+			var active = (s && (s.ps == id)) ? " preset-card--active" : "";
+			// Extract color from preset segment data if available
+			var bg = "var(--surface-3)";
+			if (p.seg && p.seg[0] && p.seg[0].col && p.seg[0].col[0]) {
+				var c = p.seg[0].col[0];
+				bg = "rgb(" + (c[0]||128) + "," + (c[1]||128) + "," + (c[2]||128) + ")";
+			}
+			html += '<div class="preset-card' + active + '" data-ps="' + id + '">';
+			html += '<div class="preset-card__swatch" style="background:' + bg + '"></div>';
+			html += '<span class="preset-card__name">' + escHtml(p.n || ("Preset " + id)) + '</span>';
+			html += '</div>';
+		});
+		elPresetScroll.innerHTML = html;
+	}
+
+	function escHtml(s) {
+		var d = document.createElement("div");
+		d.textContent = s;
+		return d.innerHTML;
+	}
+
+	/* ===== EVENT HANDLERS ===== */
+
+	// Power toggle
+	elPower.addEventListener("click", function() {
+		PG.requestJson({v: true, on: !PG.state.on});
+	});
+
+	// Power long-press → Night Light
+	var powerPressTimer = null;
+	elPower.addEventListener("mousedown", function() {
+		powerPressTimer = setTimeout(function() {
+			PG.openSheet($("sheet-nightlight"));
+		}, 600);
+	});
+	elPower.addEventListener("mouseup", function() { clearTimeout(powerPressTimer); });
+	elPower.addEventListener("mouseleave", function() { clearTimeout(powerPressTimer); });
+	elPower.addEventListener("touchstart", function() {
+		powerPressTimer = setTimeout(function() {
+			PG.openSheet($("sheet-nightlight"));
+		}, 600);
+	}, {passive: true});
+	elPower.addEventListener("touchend", function() { clearTimeout(powerPressTimer); });
+
+	// Header brightness slider
+	elHeaderBri.addEventListener("input", function() {
+		var v = parseInt(this.value);
+		if (dial) dial.setValue(v);
+		sendBrightness(v);
+	});
+
+	// Effect card → Effects page
+	$("card-effect").addEventListener("click", function() {
+		PG.navigate("effects");
+	});
+
+	// Color card → Color page
+	$("card-color").addEventListener("click", function() {
+		PG.navigate("color");
+	});
+
+	// Audio card → Audio page
+	elAudioCard.addEventListener("click", function() {
+		PG.navigate("audio");
+	});
+
+	// Device row → Devices page
+	$("device-row").addEventListener("click", function() {
+		PG.navigate("devices");
+	});
+
+	// Preset card clicks (delegated)
+	elPresetScroll.addEventListener("click", function(e) {
+		var card = e.target.closest(".preset-card");
+		if (card) {
+			var psId = parseInt(card.getAttribute("data-ps"));
+			if (psId) PG.requestJson({v: true, ps: psId});
+		}
+	});
+
+	// "More" button
+	$("btn-more").addEventListener("click", function() {
+		PG.openSheet($("sheet-more"));
+	});
+
+	// More menu navigation
+	$("sheet-more").querySelectorAll("[data-page]").forEach(function(btn) {
+		btn.addEventListener("click", function() {
+			var page = btn.getAttribute("data-page");
+			PG.closeSheet($("sheet-more"));
+			setTimeout(function() { PG.navigate(page); }, 200);
+		});
+	});
+
+	// Classic UI link — open the stock WLED interface
+	$("more-classic").addEventListener("click", function() {
+		window.open(PG.getURL("/index.htm"), "_blank", "noopener");
+	});
+
+	// Night light sliders
+	var nlDur  = $("nl-dur");
+	var nlTbri = $("nl-tbri");
+	if (nlDur) {
+		nlDur.addEventListener("input", function() {
+			$("nl-dur-val").textContent = this.value + " min";
+			$("nl-dur-fill").style.width = (this.value / 120 * 100) + "%";
+		});
+		nlDur.addEventListener("change", function() {
+			PG.requestJson({v: true, nl: {on: true, dur: parseInt(this.value)}});
+		});
+	}
+	if (nlTbri) {
+		nlTbri.addEventListener("input", function() {
+			$("nl-tbri-val").textContent = this.value;
+			$("nl-tbri-fill").style.width = (this.value / 255 * 100) + "%";
+		});
+		nlTbri.addEventListener("change", function() {
+			PG.requestJson({v: true, nl: {tbri: parseInt(this.value)}});
+		});
+	}
+
+	// Night light mode toggle
+	var nlModeToggle = $("nl-mode-toggle");
+	if (nlModeToggle) {
+		nlModeToggle.addEventListener("click", function(e) {
+			var btn = e.target.closest(".pill-toggle__option");
+			if (!btn) return;
+			var mode = parseInt(btn.getAttribute("data-nlmode"));
+			nlModeToggle.querySelectorAll(".pill-toggle__option").forEach(function(b) {
+				b.classList.toggle("pill-toggle__option--active", parseInt(b.getAttribute("data-nlmode")) === mode);
+			});
+			PG.requestJson({v: true, nl: {on: true, mode: mode}});
+		});
+	}
+
+	// Transition slider
+	elHomeTrans.addEventListener("input", function() {
+		var v = parseInt(this.value);
+		$("home-trans-val").textContent = (v / 10).toFixed(1) + "s";
+		$("home-trans-fill").style.width = (v / 255 * 100) + "%";
+	});
+	elHomeTrans.addEventListener("change", function() {
+		PG.requestJson({v: true, transition: parseInt(this.value)});
+	});
+
+	/* ===== CONNECTION STATUS ===== */
+	var elConnBanner = $("conn-banner");
+	var elConnBannerTitle = $("conn-banner-title");
+	var elConnBannerDetail = $("conn-banner-detail");
+	var elConnBannerRetry = $("conn-banner-retry");
+
+	PG.onConnect(function() {
+		elConnInd.className = "conn-indicator";
+		$("device-status-dot").className = "status-dot status-dot--online";
+	});
+	PG.onDisconnect(function() {
+		elConnInd.className = "conn-indicator conn-indicator--disconnected";
+		$("device-status-dot").className = "status-dot";
+	});
+
+	// React to connection state changes across the whole UI
+	PG.onConnectionState(function(state) {
+		var body = document.body;
+		body.classList.remove("app--connected", "app--disconnected", "app--connecting", "app--error");
+		switch (state) {
+			case "connected":
+				body.classList.add("app--connected");
+				elConnBanner.classList.remove("conn-banner--visible");
+				elConnInd.className = "conn-indicator";
+				elStateLabel.textContent = PG.state.on ? effectName((PG.state.seg && PG.state.seg[0]) ? PG.state.seg[0].fx || 0 : 0) : "Off";
+				$("device-status-dot").className = "status-dot status-dot--online";
+				break;
+			case "connecting":
+				body.classList.add("app--connecting");
+				elConnInd.className = "conn-indicator conn-indicator--connecting";
+				elConnBanner.classList.add("conn-banner--visible");
+				elConnBannerTitle.textContent = "Connecting...";
+				elConnBannerDetail.textContent = "Attempting to reach device";
+				elConnBannerRetry.style.display = "none";
+				elStateLabel.textContent = "Connecting";
+				break;
+			case "disconnected":
+				body.classList.add("app--disconnected");
+				elConnInd.className = "conn-indicator conn-indicator--disconnected";
+				elConnBanner.classList.add("conn-banner--visible");
+				elConnBannerTitle.textContent = "Disconnected";
+				elConnBannerDetail.textContent = "Reconnecting...";
+				elConnBannerRetry.style.display = "none";
+				elStateLabel.textContent = "Disconnected";
+				$("device-status-dot").className = "status-dot";
+				break;
+			case "error":
+				body.classList.add("app--error");
+				elConnInd.className = "conn-indicator conn-indicator--disconnected";
+				elConnBanner.classList.add("conn-banner--visible");
+				elConnBannerTitle.textContent = "Unable to reach device";
+				elConnBannerDetail.textContent = "Check connection and try again";
+				elConnBannerRetry.style.display = "";
+				elStateLabel.textContent = "Offline";
+				$("device-status-dot").className = "status-dot";
+				break;
+		}
+	});
+
+	// Retry button
+	elConnBannerRetry.addEventListener("click", function() {
+		PG.reconnect();
+	});
+
+	/* ===== EFFECTS PAGE ===== */
+	var fxHeroCanvas = $("fx-hero-canvas");
+	var fxList = $("fx-list");
+	var fxSearch = $("fx-search");
+	var fxSearchWrap = $("fx-search-wrap");
+	var fxSearchClear = $("fx-search-clear");
+	var fxFilterTabs = $("fx-filter-tabs");
+	var fxTypeTabs = $("fx-type-tabs");
+	var fxHeroName = $("fx-hero-name");
+	var fxHeroMeta = $("fx-hero-meta");
+	var fxSheetTitle = $("fx-sheet-title");
+	var fxPaletteName = $("fx-palette-name");
+	var fxAdvancedBtn = $("fx-advanced-btn");
+	var fxAdvancedContent = $("fx-advanced");
+
+	var fxActiveFilter = "all";   // all | favorites | type
+	var fxActiveType = "all";     // all | 1d | 2d | audio
+	var fxFavorites = {};         // {effectId: true}
+	var fxBuilt = false;          // list rendered?
+	var fxSelectedId = 0;         // currently selected effect ID
+	var fxParamTimer = null;
+
+	// Load favorites from localStorage
+	try {
+		var stored = localStorage.getItem("PG_fxFavs");
+		if (stored) fxFavorites = JSON.parse(stored);
+	} catch(e) {}
+	function saveFavorites() {
+		try { localStorage.setItem("PG_fxFavs", JSON.stringify(fxFavorites)); } catch(e){}
+	}
+
+	// Parse fxdata flags for an effect
+	function parseFxFlags(fxId) {
+		var raw = PG.fxdata();
+		var str = (raw && raw[fxId]) ? raw[fxId] : "";
+		var parts = str.split(";");
+		var flags = parts[3] || "";
+		return {
+			is0D: flags.indexOf("0") >= 0,
+			is1D: flags.indexOf("1") >= 0,
+			is2D: flags.indexOf("2") >= 0,
+			hasVolume: flags.indexOf("v") >= 0,
+			hasFreq: flags.indexOf("f") >= 0,
+			isEnhanced: flags.indexOf("e") >= 0
+		};
+	}
+
+	// Parse fxdata for parameter labels
+	function parseFxParams(fxId) {
+		var raw = PG.fxdata();
+		var str = (raw && raw[fxId]) ? raw[fxId] : "";
+		var parts = str.split(";");
+		var sliders = (parts[0] || "").split(",");
+		return {
+			sliders: sliders,
+			colors: (parts[1] || "").split(","),
+			palette: (parts[2] || "").split(","),
+			flags: parts[3] || ""
+		};
+	}
+
+	// Build badges HTML from flags
+	function badgesHtml(flags) {
+		var b = "";
+		if (flags.isEnhanced) b += '<span class="fx-item__badge fx-item__badge--enhanced">Enhanced</span>';
+		if (flags.is1D) b += '<span class="fx-item__badge fx-item__badge--1d">1D</span>';
+		if (flags.is2D) b += '<span class="fx-item__badge fx-item__badge--2d">2D</span>';
+		if (flags.hasVolume) b += '<span class="fx-item__badge fx-item__badge--audio">\u266A</span>';
+		if (flags.hasFreq)   b += '<span class="fx-item__badge fx-item__badge--audio">\u266B</span>';
+		return b;
+	}
+
+	// Render the effect list
+	function buildFxList() {
+		var effs = PG.effects();
+		if (!effs || !effs.length) {
+			var connState = PG.connectionState();
+			fxList.innerHTML = connState === "error"
+				? '<div class="fx-empty">Connect to device to load effects</div>'
+				: '<div class="fx-empty">Loading effects...</div>';
+			return;
+		}
+
+		// Sort: Solid first, then alphabetical
+		var sorted = effs.slice().sort(function(a, b) {
+			if (a.id === 0) return -1;
+			if (b.id === 0) return 1;
+			return a.name.localeCompare(b.name);
+		});
+
+		var html = "";
+		var query = fxSearch.value.toLowerCase().trim();
+
+		sorted.forEach(function(fx) {
+			var flags = parseFxFlags(fx.id);
+
+			// Filter: search
+			if (query && fx.name.toLowerCase().indexOf(query) < 0) return;
+
+			// Filter: favorites
+			if (fxActiveFilter === "favorites" && !fxFavorites[fx.id]) return;
+
+			// Filter: type
+			if (fxActiveFilter === "type") {
+				if (fxActiveType === "1d" && !flags.is1D && !flags.is0D) return;
+				if (fxActiveType === "2d" && !flags.is2D) return;
+				if (fxActiveType === "audio" && !flags.hasVolume && !flags.hasFreq) return;
+			}
+
+			var active = (fx.id === fxSelectedId) ? " fx-item--active" : "";
+			var starred = fxFavorites[fx.id] ? " fx-item__fav--starred" : "";
+			var badges = badgesHtml(flags);
+			// Tag attribute — priority: enhanced > audio > 2d > 1d
+			var tag = flags.isEnhanced ? "enhanced"
+				: (flags.hasVolume || flags.hasFreq) ? "audio"
+				: flags.is2D ? "2d"
+				: (flags.is1D || flags.is0D) ? "1d"
+				: "";
+			var tagAttr = tag ? (' data-tag="' + tag + '"') : "";
+
+			html += '<div class="fx-item' + active + '"' + tagAttr + ' data-id="' + fx.id + '" role="option">';
+			html += '<button class="fx-item__fav' + starred + '" data-fav="' + fx.id + '" aria-label="Toggle favorite">';
+			html += fxFavorites[fx.id] ? "&#9733;" : "&#9734;";
+			html += '</button>';
+			html += '<div class="fx-item__info">';
+			html += '<div class="fx-item__name">' + escHtml(fx.name) + '</div>';
+			if (badges) html += '<div class="fx-item__badges">' + badges + '</div>';
+			html += '</div>';
+			html += '<svg class="fx-item__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>';
+			html += '</div>';
+		});
+
+		if (!html) {
+			fxList.innerHTML = '<div class="fx-empty">No effects found</div>';
+		} else {
+			fxList.innerHTML = html;
+		}
+		fxBuilt = true;
+	}
+
+	// Set up effect parameter bottom sheet from fxdata
+	function showFxParams(fxId) {
+		var params = parseFxParams(fxId);
+		var sl = params.sliders;
+
+		// Title
+		fxSheetTitle.textContent = effectName(fxId);
+
+		// Speed (sl[0])
+		var speedWrap = $("fx-slider-speed");
+		if (sl.length > 0 && sl[0] !== "") {
+			speedWrap.style.display = "";
+			$("fx-speed-label").textContent = (sl[0] === "!") ? "Speed" : sl[0];
+		} else {
+			speedWrap.style.display = "none";
+		}
+
+		// Intensity (sl[1])
+		var intWrap = $("fx-slider-intensity");
+		if (sl.length > 1 && sl[1] !== "") {
+			intWrap.style.display = "";
+			$("fx-intensity-label").textContent = (sl[1] === "!") ? "Intensity" : sl[1];
+		} else {
+			intWrap.style.display = "none";
+		}
+
+		// Custom sliders c1 (sl[2]), c2 (sl[3]), c3 (sl[4])
+		var hasAdvanced = false;
+		for (var ci = 0; ci < 3; ci++) {
+			var idx = ci + 2;
+			var wrap = $("fx-slider-c" + (ci + 1));
+			if (sl.length > idx && sl[idx] !== "") {
+				wrap.style.display = "";
+				var label = (sl[idx] === "!") ? ("Custom " + (ci + 1)) : sl[idx];
+				$("fx-c" + (ci + 1) + "-label").textContent = label;
+				hasAdvanced = true;
+			} else {
+				wrap.style.display = "none";
+			}
+		}
+
+		// Option checkboxes o1 (sl[5]), o2 (sl[6]), o3 (sl[7])
+		for (var oi = 0; oi < 3; oi++) {
+			var oIdx = oi + 5;
+			var optWrap = $("fx-opt-o" + (oi + 1));
+			if (sl.length > oIdx && sl[oIdx] !== "") {
+				optWrap.style.display = "";
+				var oLabel = (sl[oIdx] === "!") ? ("Option " + (oi + 1)) : sl[oIdx];
+				$("fx-o" + (oi + 1) + "-label").textContent = oLabel;
+				hasAdvanced = true;
+			} else {
+				optWrap.style.display = "none";
+			}
+		}
+
+		// Show/hide advanced section
+		fxAdvancedBtn.style.display = hasAdvanced ? "" : "none";
+		fxAdvancedContent.classList.remove("fx-advanced-content--visible");
+		fxAdvancedBtn.classList.remove("fx-advanced-toggle--open");
+
+		// Populate current values from state
+		var seg = PG.state.seg && PG.state.seg[0] ? PG.state.seg[0] : {};
+
+		// Palette — show the actual active palette, not a preset-gated default
+		fxPaletteName.textContent = paletteName(seg.pal || 0);
+
+		setSliderVal("fx-speed", seg.sx || 0, 255);
+		setSliderVal("fx-intensity", seg.ix || 0, 255);
+		setSliderVal("fx-c1", seg.c1 || 0, 255);
+		setSliderVal("fx-c2", seg.c2 || 0, 255);
+		setSliderVal("fx-c3", seg.c3 || 0, 31);
+		if (seg.o1 !== undefined) $("fx-o1").checked = !!seg.o1;
+		if (seg.o2 !== undefined) $("fx-o2").checked = !!seg.o2;
+		if (seg.o3 !== undefined) $("fx-o3").checked = !!seg.o3;
+
+		PG.openSheet($("sheet-fx"));
+	}
+
+	// Helper: set slider + fill + value display
+	function setSliderVal(id, val, max) {
+		var input = $(id);
+		var fill = $(id + "-fill");
+		var valEl = $(id + "-val");
+		if (input) input.value = val;
+		if (fill) fill.style.width = (val / max * 100) + "%";
+		if (valEl) valEl.textContent = val;
+	}
+
+	// Wire slider input events for effect params
+	function wireFxSlider(id, max, sendKey) {
+		var input = $(id);
+		if (!input) return;
+		input.addEventListener("input", function() {
+			var v = parseInt(this.value);
+			$(id + "-fill").style.width = (v / max * 100) + "%";
+			$(id + "-val").textContent = v;
+		});
+		input.addEventListener("change", function() {
+			var v = parseInt(this.value);
+			var cmd = {v: true, seg: {}};
+			cmd.seg[sendKey] = v;
+			PG.requestJson(cmd);
+		});
+	}
+
+	// Filter tab clicks
+	fxFilterTabs.addEventListener("click", function(e) {
+		var btn = e.target.closest(".pill-toggle__option");
+		if (!btn) return;
+		fxFilterTabs.querySelectorAll(".pill-toggle__option").forEach(function(b) {
+			b.classList.remove("pill-toggle__option--active");
+		});
+		btn.classList.add("pill-toggle__option--active");
+		fxActiveFilter = btn.getAttribute("data-filter");
+		fxTypeTabs.style.display = (fxActiveFilter === "type") ? "" : "none";
+		buildFxList();
+	});
+
+	// Type sub-filter clicks
+	fxTypeTabs.addEventListener("click", function(e) {
+		var btn = e.target.closest(".pill-toggle__option");
+		if (!btn) return;
+		fxTypeTabs.querySelectorAll(".pill-toggle__option").forEach(function(b) {
+			b.classList.remove("pill-toggle__option--active");
+		});
+		btn.classList.add("pill-toggle__option--active");
+		fxActiveType = btn.getAttribute("data-type");
+		buildFxList();
+	});
+
+	// Search
+	fxSearch.addEventListener("input", function() {
+		fxSearchWrap.classList.toggle("search-bar--has-value", !!this.value);
+		buildFxList();
+	});
+	fxSearchClear.addEventListener("click", function() {
+		fxSearch.value = "";
+		fxSearchWrap.classList.remove("search-bar--has-value");
+		buildFxList();
+		fxSearch.focus();
+	});
+
+	// Effect list click delegation
+	fxList.addEventListener("click", function(e) {
+		// Favorite toggle
+		var favBtn = e.target.closest(".fx-item__fav");
+		if (favBtn) {
+			e.stopPropagation();
+			var fid = parseInt(favBtn.getAttribute("data-fav"));
+			if (fxFavorites[fid]) {
+				delete fxFavorites[fid];
+				favBtn.classList.remove("fx-item__fav--starred");
+				favBtn.innerHTML = "&#9734;";
+			} else {
+				fxFavorites[fid] = true;
+				favBtn.classList.add("fx-item__fav--starred");
+				favBtn.innerHTML = "&#9733;";
+			}
+			saveFavorites();
+			// If on favorites tab, rebuild list
+			if (fxActiveFilter === "favorites") buildFxList();
+			return;
+		}
+
+		// Effect selection
+		var item = e.target.closest(".fx-item");
+		if (!item) return;
+		var id = parseInt(item.getAttribute("data-id"));
+		fxSelectedId = id;
+
+		// Update active state visually
+		fxList.querySelectorAll(".fx-item--active").forEach(function(el) {
+			el.classList.remove("fx-item--active");
+		});
+		item.classList.add("fx-item--active");
+
+		// Send effect change
+		PG.requestJson({v: true, seg: {fx: id}});
+
+		// Open parameter sheet
+		showFxParams(id);
+	});
+
+	// Advanced toggle
+	fxAdvancedBtn.addEventListener("click", function() {
+		var open = fxAdvancedContent.classList.toggle("fx-advanced-content--visible");
+		fxAdvancedBtn.classList.toggle("fx-advanced-toggle--open", open);
+	});
+
+	// Palette link → Color page
+	$("fx-palette-link").addEventListener("click", function() {
+		PG.closeSheet($("sheet-fx"));
+		setTimeout(function() { PG.navigate("color"); }, 200);
+	});
+
+	// Option checkbox change handlers
+	["o1", "o2", "o3"].forEach(function(key) {
+		$("fx-" + key).addEventListener("change", function() {
+			var cmd = {v: true, seg: {}};
+			cmd.seg[key] = this.checked;
+			PG.requestJson(cmd);
+		});
+	});
+
+	// Wire effect parameter sliders
+	wireFxSlider("fx-speed", 255, "sx");
+	wireFxSlider("fx-intensity", 255, "ix");
+	wireFxSlider("fx-c1", 255, "c1");
+	wireFxSlider("fx-c2", 255, "c2");
+	wireFxSlider("fx-c3", 31, "c3");
+
+	// Update Effects page on state change
+	function onFxStateUpdate(s) {
+		var seg = (s.seg && s.seg.length) ? s.seg[0] : null;
+		if (!seg) return;
+		var fxId = seg.fx || 0;
+
+		// Track selection
+		if (fxId !== fxSelectedId) {
+			fxSelectedId = fxId;
+			if (fxBuilt) {
+				fxList.querySelectorAll(".fx-item--active").forEach(function(el) {
+					el.classList.remove("fx-item--active");
+				});
+				var active = fxList.querySelector('.fx-item[data-id="' + fxId + '"]');
+				if (active) active.classList.add("fx-item--active");
+			}
+		}
+
+		// Update hero
+		fxHeroName.textContent = effectName(fxId);
+		fxHeroMeta.textContent = "Speed " + (seg.sx || 0) + " \u00B7 Intensity " + (seg.ix || 0);
+
+		// Update palette name in sheet if open
+		fxPaletteName.textContent = paletteName(seg.pal || 0);
+	}
+	PG.onState(onFxStateUpdate);
+
+	// Rebuild list-dependent UI when data first arrives
+	// (handles race: page shown before WS connected + lists fetched)
+	PG.onListsReady(function() {
+		if (!fxBuilt) buildFxList();
+		if (colorBuilt) buildPaletteList();
+		buildPresetsPage();
+		// Re-render home with correct effect/palette names
+		if (PG.state.seg && PG.state.seg.length) onStateUpdate(PG.state);
+	});
+
+	// Build effect list on first navigate to effects page
+	document.addEventListener("pg:navigate", function(e) {
+		// Switch liveview canvas to match active page
+		if (e.detail === "home") {
+			PG.initHeroCanvas(elHeroCanvas);
+		}
+		if (e.detail === "effects") {
+			PG.initHeroCanvas(fxHeroCanvas);
+			if (!fxBuilt) buildFxList();
+		}
+		else if (e.detail === "color" && !colorBuilt) {
+			initColorPage();
+		}
+		if (e.detail === "presets") {
+			buildPresetsPage();
+		}
+		if (e.detail === "settings") {
+			updateSettingsPage();
+		}
+		if (e.detail === "devices") {
+			initDevicesPage();
+		}
+		if (e.detail === "audio") {
+			initAudioPage();
+		}
+	});
+
+	/* ===== COLOR PAGE ===== */
+	var colorCanvas = $("color-canvas");
+	var colorCursor = $("color-cursor");
+	var colorHue = $("color-hue");
+	var colorWhiteWrap = $("color-white-wrap");
+	var colorWhite = $("color-white");
+	var colorPaletteList = $("color-palette-list");
+	var colorActivePal = $("color-active-pal");
+	var colorSlots = $("color-slots");
+	var colorBuilt = false;
+	var activeColorSlot = 0;
+	var currentHue = 0;
+	var colorPickerCtx = null;
+	var palPreviewCanvas = $("color-palette-preview-canvas");
+	var palPreviewCtx = null;
+	var palxData = null;        // palette gradient data from /json/palx
+
+	// Color mode system
+	var colorMode = "wheel";   // wheel | rgb | hsv | hex
+	var colorModePills = $("color-mode-pills");
+	var colorR = $("color-r"), colorG = $("color-g"), colorB = $("color-b");
+	var colorHsvH = $("color-hsv-h"), colorHsvS = $("color-hsv-s"), colorHsvV = $("color-hsv-v");
+	var colorHexInput = $("color-hex");
+	var colorHexPreview = $("color-hex-preview");
+	var colorSatTrack = $("color-sat-track"), colorValTrack = $("color-val-track");
+
+	function initColorPage() {
+		// HiDPI color wheel setup
+		var dpr = window.devicePixelRatio || 1;
+		var size = 280;
+		colorCanvas.width = size * dpr;
+		colorCanvas.height = size * dpr;
+		colorCanvas.style.width = size + "px";
+		colorCanvas.style.height = size + "px";
+		colorPickerCtx = colorCanvas.getContext("2d");
+		colorPickerCtx.scale(dpr, dpr);
+
+		drawColorWheel();
+		colorBuilt = true;
+
+		// Palette preview canvas
+		if (palPreviewCanvas) {
+			palPreviewCtx = palPreviewCanvas.getContext("2d");
+		}
+
+		// Show white slider if supported
+		if (PG.hasWhite()) {
+			colorWhiteWrap.style.display = "";
+		}
+
+		// Fetch palette gradient data
+		fetchPalxData();
+
+		// Build palette list
+		buildPaletteList();
+
+		// Set initial colors from state
+		updateColorFromState();
+	}
+
+	// --- Color Mode Switching ---
+	function setColorMode(mode) {
+		colorMode = mode;
+		// Toggle pill buttons
+		colorModePills.querySelectorAll("[data-color-mode]").forEach(function(btn) {
+			btn.classList.toggle("pill-toggle__option--active", btn.getAttribute("data-color-mode") === mode);
+		});
+		// Show/hide mode groups
+		$("color-mode-wheel").style.display = mode === "wheel" ? "" : "none";
+		$("color-mode-rgb").style.display = mode === "rgb" ? "" : "none";
+		$("color-mode-hsv").style.display = mode === "hsv" ? "" : "none";
+		$("color-mode-hex").style.display = mode === "hex" ? "" : "none";
+		// Sync active sliders to current color
+		syncSlidersToColor();
+	}
+
+	colorModePills.addEventListener("click", function(e) {
+		var btn = e.target.closest("[data-color-mode]");
+		if (!btn) return;
+		setColorMode(btn.getAttribute("data-color-mode"));
+	});
+
+	// Get current RGB from state for active slot
+	function getActiveRgb() {
+		var seg = PG.state.seg && PG.state.seg[0] ? PG.state.seg[0] : {};
+		if (!seg.col || !seg.col[activeColorSlot]) return [128, 128, 128];
+		var c = seg.col[activeColorSlot];
+		return [c[0] || 0, c[1] || 0, c[2] || 0];
+	}
+
+	// Sync all slider modes to current color
+	function syncSlidersToColor() {
+		var rgb = getActiveRgb();
+		if (colorMode === "rgb") {
+			colorR.value = rgb[0]; colorG.value = rgb[1]; colorB.value = rgb[2];
+			updateRGBLabels();
+		} else if (colorMode === "hsv") {
+			var hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]);
+			colorHsvH.value = hsv[0]; colorHsvS.value = hsv[1]; colorHsvV.value = hsv[2];
+			updateHSVLabels();
+			updateHSVTrackColors(hsv[0]);
+		} else if (colorMode === "hex") {
+			colorHexInput.value = rgbToHex(rgb[0], rgb[1], rgb[2]);
+			colorHexPreview.style.background = "rgb(" + rgb.join(",") + ")";
+		}
+	}
+
+	// --- RGB Slider Helpers ---
+	function updateRGBLabels() {
+		var r = parseInt(colorR.value), g = parseInt(colorG.value), b = parseInt(colorB.value);
+		$("color-r-val").textContent = r;
+		$("color-g-val").textContent = g;
+		$("color-b-val").textContent = b;
+		$("color-r-fill").style.width = (r / 255 * 100) + "%";
+		$("color-g-fill").style.width = (g / 255 * 100) + "%";
+		$("color-b-fill").style.width = (b / 255 * 100) + "%";
+	}
+
+	function sendRGBColor() {
+		var r = parseInt(colorR.value), g = parseInt(colorG.value), b = parseInt(colorB.value);
+		var cmd = {v: true, seg: {col: [[],[],[]]}};
+		cmd.seg.col[activeColorSlot] = [r, g, b];
+		PG.requestJson(cmd);
+		// Update slot swatch
+		var swatch = $("color-slot-" + activeColorSlot);
+		if (swatch) swatch.style.background = "rgb(" + r + "," + g + "," + b + ")";
+		updatePalettePreview();
+	}
+
+	[colorR, colorG, colorB].forEach(function(slider) {
+		slider.addEventListener("input", function() { updateRGBLabels(); });
+		slider.addEventListener("change", function() { sendRGBColor(); });
+	});
+
+	// --- HSV Slider Helpers ---
+	function updateHSVLabels() {
+		var h = parseInt(colorHsvH.value), s = parseInt(colorHsvS.value), v = parseInt(colorHsvV.value);
+		$("color-hsv-h-val").textContent = h + "\u00B0";
+		$("color-hsv-s-val").textContent = s + "%";
+		$("color-hsv-v-val").textContent = v + "%";
+		$("color-hsv-s-fill").style.width = s + "%";
+		$("color-hsv-v-fill").style.width = v + "%";
+	}
+
+	function updateHSVTrackColors(h) {
+		var hslStr = "hsl(" + h + ",100%,50%)";
+		if (colorSatTrack) colorSatTrack.style.background = "linear-gradient(to right, #808080, " + hslStr + ")";
+		if (colorValTrack) colorValTrack.style.background = "linear-gradient(to right, #000, " + hslStr + ")";
+	}
+
+	function sendHSVColor() {
+		var h = parseInt(colorHsvH.value), s = parseInt(colorHsvS.value), v = parseInt(colorHsvV.value);
+		var rgb = hsvToRgb(h, s, v);
+		var cmd = {v: true, seg: {col: [[],[],[]]}};
+		cmd.seg.col[activeColorSlot] = rgb;
+		PG.requestJson(cmd);
+		var swatch = $("color-slot-" + activeColorSlot);
+		if (swatch) swatch.style.background = "rgb(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ")";
+		updateHSVTrackColors(h);
+		updatePalettePreview();
+	}
+
+	[colorHsvH, colorHsvS, colorHsvV].forEach(function(slider) {
+		slider.addEventListener("input", function() {
+			updateHSVLabels();
+			if (slider === colorHsvH) updateHSVTrackColors(parseInt(slider.value));
+		});
+		slider.addEventListener("change", function() { sendHSVColor(); });
+	});
+
+	// --- Hex Input Helpers ---
+	function rgbToHex(r, g, b) {
+		return ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).toUpperCase();
+	}
+
+	function hexToRgb(hex) {
+		hex = hex.replace(/[^0-9a-fA-F]/g, "");
+		if (hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
+		if (hex.length !== 6) return null;
+		var num = parseInt(hex, 16);
+		if (isNaN(num)) return null;
+		return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+	}
+
+	colorHexInput.addEventListener("input", function() {
+		var rgb = hexToRgb(this.value);
+		if (rgb) {
+			colorHexPreview.style.background = "rgb(" + rgb.join(",") + ")";
+		}
+	});
+
+	colorHexInput.addEventListener("change", function() {
+		var rgb = hexToRgb(this.value);
+		if (!rgb) return;
+		// Normalize display
+		this.value = rgbToHex(rgb[0], rgb[1], rgb[2]);
+		colorHexPreview.style.background = "rgb(" + rgb.join(",") + ")";
+		var cmd = {v: true, seg: {col: [[],[],[]]}};
+		cmd.seg.col[activeColorSlot] = rgb;
+		PG.requestJson(cmd);
+		var swatch = $("color-slot-" + activeColorSlot);
+		if (swatch) swatch.style.background = "rgb(" + rgb.join(",") + ")";
+		updatePalettePreview();
+	});
+
+	function drawColorWheel() {
+		var ctx = colorPickerCtx;
+		var dpr = window.devicePixelRatio || 1;
+		var w = 280, h = 280;
+		var cx = w / 2, cy = h / 2, r = Math.min(cx, cy) - 2;
+
+		ctx.clearRect(0, 0, w, h);
+
+		// Use ImageData for smooth anti-aliased rendering
+		var imgData = ctx.createImageData(w * dpr, h * dpr);
+		var data = imgData.data;
+
+		for (var py = 0; py < h * dpr; py++) {
+			for (var px = 0; px < w * dpr; px++) {
+				var x = px / dpr;
+				var y = py / dpr;
+				var dx = x - cx, dy = y - cy;
+				var dist = Math.sqrt(dx * dx + dy * dy);
+
+				// Anti-alias the edge
+				var alpha = 0;
+				if (dist < r - 0.5) {
+					alpha = 1;
+				} else if (dist < r + 0.5) {
+					alpha = 1 - (dist - (r - 0.5));
+				}
+				if (alpha <= 0) continue;
+
+				var angle = Math.atan2(dy, dx) * (180 / Math.PI) + 180;
+				var sat = dist / r;
+				var hue = (angle + currentHue) % 360;
+				var lightness = 100 - sat * 40;
+				var rgb = hslToRgb(hue, sat * 100, lightness);
+				var idx = (py * w * dpr + px) * 4;
+				data[idx] = rgb[0];
+				data[idx + 1] = rgb[1];
+				data[idx + 2] = rgb[2];
+				data[idx + 3] = Math.round(alpha * 255);
+			}
+		}
+		ctx.putImageData(imgData, 0, 0);
+	}
+
+	function hslToRgb(h, s, l) {
+		h /= 360; s /= 100; l /= 100;
+		var r, g, b;
+		if (s === 0) {
+			r = g = b = l;
+		} else {
+			var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+			var p = 2 * l - q;
+			r = hue2rgb(p, q, h + 1/3);
+			g = hue2rgb(p, q, h);
+			b = hue2rgb(p, q, h - 1/3);
+		}
+		return [Math.round(r * 255), Math.round(g * 255), Math.round(b * 255)];
+	}
+	function hue2rgb(p, q, t) {
+		if (t < 0) t += 1;
+		if (t > 1) t -= 1;
+		if (t < 1/6) return p + (q - p) * 6 * t;
+		if (t < 1/2) return q;
+		if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+		return p;
+	}
+
+	function hsvToRgb(h, s, v) {
+		h = h / 360; s = s / 100; v = v / 100;
+		var i = Math.floor(h * 6), f = h * 6 - i;
+		var p = v * (1 - s), q = v * (1 - f * s), t = v * (1 - (1 - f) * s);
+		var r, g, b;
+		switch (i % 6) {
+			case 0: r=v; g=t; b=p; break;
+			case 1: r=q; g=v; b=p; break;
+			case 2: r=p; g=v; b=t; break;
+			case 3: r=p; g=q; b=v; break;
+			case 4: r=t; g=p; b=v; break;
+			case 5: r=v; g=p; b=q; break;
+		}
+		return [Math.round(r*255), Math.round(g*255), Math.round(b*255)];
+	}
+
+	function rgbToHsv(r, g, b) {
+		r/=255; g/=255; b/=255;
+		var mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn;
+		var h=0, s=(mx===0?0:d/mx), v=mx;
+		if(d!==0){
+			if(mx===r) h=((g-b)/d+(g<b?6:0))/6;
+			else if(mx===g) h=((b-r)/d+2)/6;
+			else h=((r-g)/d+4)/6;
+		}
+		return [Math.round(h*360), Math.round(s*100), Math.round(v*100)];
+	}
+
+	// Fetch palette gradient data from /json/palx
+	function fetchPalxData() {
+		var url = PG.getURL("/json/palx");
+		fetch(url, {method: "get"}).then(function(res) {
+			return res.ok ? res.json() : Promise.reject();
+		}).then(function(json) {
+			// palx can be {p: {...}} or flat object
+			palxData = json.p || json;
+			buildPaletteList();
+			updatePalettePreview();
+		}).catch(function() {
+			// palxData unavailable — rebuild list so per-ID placeholder gradients show
+			buildPaletteList();
+		});
+	}
+
+	// Render a palette gradient swatch on a canvas element
+	function renderPaletteSwatch(canvas, palId, width, height) {
+		if (!canvas) return;
+		var ctx = canvas.getContext("2d");
+		canvas.width = width;
+		canvas.height = height;
+
+		var stops = palxData ? palxData[palId] : null;
+		if (stops && stops.length >= 4) {
+			// palx format: [pos, r, g, b, pos, r, g, b, ...]
+			var grad = ctx.createLinearGradient(0, 0, width, 0);
+			for (var i = 0; i + 3 < stops.length; i += 4) {
+				var pos = stops[i] / 255;
+				var r = stops[i + 1], g = stops[i + 2], b = stops[i + 3];
+				grad.addColorStop(Math.min(1, Math.max(0, pos)), "rgb(" + r + "," + g + "," + b + ")");
+			}
+			ctx.fillStyle = grad;
+			ctx.fillRect(0, 0, width, height);
+		} else {
+			// Fallback: derive from current colors
+			var seg = PG.state.seg && PG.state.seg[0] ? PG.state.seg[0] : {};
+			var cols = seg.col || [[128,128,128],[64,64,64],[32,32,32]];
+			var grad = ctx.createLinearGradient(0, 0, width, 0);
+			grad.addColorStop(0, "rgb(" + (cols[0][0]||128) + "," + (cols[0][1]||128) + "," + (cols[0][2]||128) + ")");
+			grad.addColorStop(0.5, "rgb(" + (cols[1][0]||64) + "," + (cols[1][1]||64) + "," + (cols[1][2]||64) + ")");
+			grad.addColorStop(1, "rgb(" + (cols[2][0]||32) + "," + (cols[2][1]||32) + "," + (cols[2][2]||32) + ")");
+			ctx.fillStyle = grad;
+			ctx.fillRect(0, 0, width, height);
+		}
+	}
+
+	// Update the live palette hero banner
+	function updatePalettePreview() {
+		if (!palPreviewCanvas || !palPreviewCtx) return;
+		var seg = PG.state.seg && PG.state.seg[0] ? PG.state.seg[0] : {};
+		var palId = seg.pal || 0;
+		renderPaletteSwatch(palPreviewCanvas, palId, 600, 144);
+		if (colorActivePal) colorActivePal.textContent = paletteName(palId);
+	}
+
+	// Color picker interaction
+	(function() {
+		var dragging = false;
+		function pickColor(e) {
+			var rect = colorCanvas.getBoundingClientRect();
+			var cx = rect.width / 2, cy = rect.height / 2;
+			var x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+			var y = (e.touches ? e.touches[0].clientY : e.clientY) - rect.top;
+			var dx = x - cx, dy = y - cy;
+			var r = Math.min(cx, cy);
+			var dist = Math.min(Math.sqrt(dx*dx + dy*dy), r);
+			var angle = Math.atan2(dy, dx) * (180 / Math.PI) + 180;
+			var hue = (angle + currentHue) % 360;
+			var sat = (dist / r) * 100;
+			var val = 100 - (dist / r) * 40;
+
+			// Position cursor
+			var normDist = dist;
+			colorCursor.style.left = (cx + (dx / Math.max(Math.sqrt(dx*dx+dy*dy),1)) * normDist) + "px";
+			colorCursor.style.top = (cy + (dy / Math.max(Math.sqrt(dx*dx+dy*dy),1)) * normDist) + "px";
+
+			var rgb = hsvToRgb(hue, sat, val);
+			colorCursor.style.background = "rgb(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ")";
+
+			// Update slot swatch
+			var swatch = $("color-slot-" + activeColorSlot);
+			if (swatch) swatch.style.background = "rgb(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ")";
+
+			// Update sliders immediately (don't wait for server round-trip)
+			if (colorMode === "rgb") {
+				colorR.value = rgb[0]; colorG.value = rgb[1]; colorB.value = rgb[2];
+				updateRGBLabels();
+			} else if (colorMode === "hsv") {
+				var hsvCur = rgbToHsv(rgb[0], rgb[1], rgb[2]);
+				colorHsvH.value = hsvCur[0]; colorHsvS.value = hsvCur[1]; colorHsvV.value = hsvCur[2];
+				updateHSVLabels();
+				updateHSVTrackColors(hsvCur[0]);
+			} else if (colorMode === "hex") {
+				colorHexInput.value = rgbToHex(rgb[0], rgb[1], rgb[2]);
+				colorHexPreview.style.background = "rgb(" + rgb.join(",") + ")";
+			}
+
+			// Send color to WLED
+			var cmd = {v: true, seg: {col: [[],[],[]]}};
+			cmd.seg.col[activeColorSlot] = rgb;
+			PG.requestJson(cmd);
+
+			// Update palette preview with new colors
+			updatePalettePreview();
+		}
+
+		colorCanvas.addEventListener("mousedown", function(e) { e.preventDefault(); dragging = true; pickColor(e); });
+		colorCanvas.addEventListener("touchstart", function(e) { e.preventDefault(); dragging = true; pickColor(e); }, {passive: false});
+		document.addEventListener("mousemove", function(e) { if (dragging) pickColor(e); });
+		document.addEventListener("touchmove", function(e) { if (dragging) { e.preventDefault(); pickColor(e); } }, {passive: false});
+		document.addEventListener("mouseup", function() { dragging = false; });
+		document.addEventListener("touchend", function() { dragging = false; });
+	})();
+
+	// Hue slider
+	colorHue.addEventListener("input", function() {
+		currentHue = parseInt(this.value);
+		$("color-hue-val").textContent = currentHue + "\u00B0";
+		$("color-hue-fill").style.width = (currentHue / 359 * 100) + "%";
+		if (colorPickerCtx) drawColorWheel();
+	});
+
+	// White slider
+	if (colorWhite) {
+		colorWhite.addEventListener("input", function() {
+			var v = parseInt(this.value);
+			$("color-white-val").textContent = v;
+			$("color-white-fill").style.width = (v / 255 * 100) + "%";
+		});
+		colorWhite.addEventListener("change", function() {
+			var v = parseInt(this.value);
+			var cmd = {v: true, seg: {col: [[],[],[]]}};
+			cmd.seg.col[activeColorSlot] = [null, null, null, v];
+			PG.requestJson(cmd);
+		});
+	}
+
+	// Color slot switching
+	colorSlots.addEventListener("click", function(e) {
+		var slot = e.target.closest(".color-slot");
+		if (!slot) return;
+		activeColorSlot = parseInt(slot.getAttribute("data-slot"));
+		colorSlots.querySelectorAll(".color-slot").forEach(function(s) {
+			s.classList.toggle("color-slot--active", parseInt(s.getAttribute("data-slot")) === activeColorSlot);
+		});
+		// Sync sliders to newly selected slot's color
+		syncSlidersToColor();
+	});
+
+	function updateColorFromState() {
+		var seg = PG.state.seg && PG.state.seg[0] ? PG.state.seg[0] : {};
+		if (!seg.col) return;
+		for (var i = 0; i < 3; i++) {
+			var swatch = $("color-slot-" + i);
+			if (swatch && seg.col[i]) {
+				var c = seg.col[i];
+				swatch.style.background = "rgb(" + (c[0]||0) + "," + (c[1]||0) + "," + (c[2]||0) + ")";
+			}
+		}
+		updatePalettePreview();
+		// Keep active mode in sync with state
+		syncSlidersToColor();
+	}
+
+	function buildPaletteList() {
+		var pals = PG.palettes();
+		if (!pals || !pals.length) {
+			colorPaletteList.innerHTML = '<div class="fx-empty">Loading palettes...</div>';
+			return;
+		}
+
+		var seg = PG.state.seg && PG.state.seg[0] ? PG.state.seg[0] : {};
+		var activePal = seg.pal || 0;
+		var html = "";
+		pals.forEach(function(p) {
+			var active = (p.id === activePal) ? " color-palette-item--active" : "";
+			html += '<div class="color-palette-item' + active + '" data-pal="' + p.id + '" role="option">';
+			html += '<div class="color-palette-item__bg" data-pal-bg="' + p.id + '"></div>';
+			html += '<div class="color-palette-item__overlay"></div>';
+			html += '<span class="color-palette-item__name">' + escHtml(p.name) + '</span>';
+			html += '</div>';
+		});
+		colorPaletteList.innerHTML = html;
+
+		// Render palette swatches
+		renderAllPaletteSwatches();
+		updatePalettePreview();
+		if (colorActivePal) colorActivePal.textContent = paletteName(activePal);
+	}
+
+	function palGradientCss(palId) {
+		var stops = palxData ? palxData[palId] : null;
+		if (stops && stops.length >= 4) {
+			var parts = [];
+			for (var i = 0; i + 3 < stops.length; i += 4) {
+				var pos = Math.round(stops[i] / 255 * 100);
+				parts.push('rgb(' + stops[i+1] + ',' + stops[i+2] + ',' + stops[i+3] + ') ' + pos + '%');
+			}
+			return 'linear-gradient(to right,' + parts.join(',') + ')';
+		}
+		// Colorful placeholder: golden-angle hue spread ensures every palette looks distinct
+		var h = Math.round((palId * 137.508) % 360);
+		var h2 = (h + 55) % 360;
+		var h3 = (h + 110) % 360;
+		return 'linear-gradient(to right, hsl(' + h + ',85%,30%), hsl(' + h2 + ',90%,40%), hsl(' + h3 + ',80%,28%))';
+	}
+
+	function renderAllPaletteSwatches() {
+		colorPaletteList.querySelectorAll("[data-pal-bg]").forEach(function(el) {
+			var palId = parseInt(el.getAttribute("data-pal-bg"));
+			el.style.background = palGradientCss(palId);
+		});
+	}
+
+	colorPaletteList.addEventListener("click", function(e) {
+		var item = e.target.closest(".color-palette-item");
+		if (!item) return;
+		var palId = parseInt(item.getAttribute("data-pal"));
+		PG.requestJson({v: true, seg: {pal: palId}});
+		colorPaletteList.querySelectorAll(".color-palette-item--active").forEach(function(el) {
+			el.classList.remove("color-palette-item--active");
+		});
+		item.classList.add("color-palette-item--active");
+		if (colorActivePal) colorActivePal.textContent = paletteName(palId);
+		updatePalettePreview();
+	});
+
+	PG.onState(function(s) {
+		if (colorBuilt) updateColorFromState();
+	});
+
+	/* ===== PRESETS PAGE ===== */
+	var presetsGrid = $("presets-grid");
+	var presetsQlScroll = $("presets-ql-scroll");
+	var presetsSaveBtn = $("presets-save-btn");
+
+	function buildPresetsPage() {
+		var presets = PG.presets();
+		var keys = Object.keys(presets).sort(function(a,b) { return parseInt(a) - parseInt(b); });
+		var activePs = PG.state.ps;
+		var connected = PG.connectionState() === "connected";
+
+		// Quick load bar (favorites)
+		var qlHtml = "";
+		keys.forEach(function(id) {
+			var p = presets[id];
+			if (!p.ql) return;
+			var active = (activePs == id) ? " preset-card--active" : "";
+			var bg = "var(--surface-3)";
+			if (p.seg && p.seg[0] && p.seg[0].col && p.seg[0].col[0]) {
+				var c = p.seg[0].col[0];
+				bg = "rgb(" + (c[0]||128) + "," + (c[1]||128) + "," + (c[2]||128) + ")";
+			}
+			qlHtml += '<div class="preset-card' + active + '" data-ps="' + id + '">';
+			qlHtml += '<div class="preset-card__swatch" style="background:' + bg + '"></div>';
+			qlHtml += '<span class="preset-card__name">' + escHtml(p.n || ("Preset " + id)) + '</span>';
+			qlHtml += '</div>';
+		});
+		presetsQlScroll.innerHTML = qlHtml || '<div class="preset-scroll--empty"><span class="preset-scroll__empty">No favorites</span></div>';
+
+		// Grid
+		if (!keys.length) {
+			presetsGrid.innerHTML = connected
+				? '<div class="fx-empty">No presets saved</div>'
+				: '<div class="fx-empty">Connect to device to load presets</div>';
+			return;
+		}
+		var gridHtml = "";
+		keys.forEach(function(id) {
+			var p = presets[id];
+			var active = (activePs == id) ? " preset-grid-card--active" : "";
+			var bg = "var(--surface-3)";
+			if (p.seg && p.seg[0] && p.seg[0].col && p.seg[0].col[0]) {
+				var c = p.seg[0].col[0];
+				bg = "rgb(" + (c[0]||80) + "," + (c[1]||80) + "," + (c[2]||80) + ")";
+			}
+			gridHtml += '<div class="preset-grid-card' + active + '" data-ps="' + id + '">';
+			gridHtml += '<div class="preset-grid-card__preview" style="background:' + bg + '"></div>';
+			gridHtml += '<div class="preset-grid-card__info">';
+			gridHtml += '<div class="preset-grid-card__name">' + escHtml(p.n || ("Preset " + id)) + '</div>';
+			gridHtml += '<div class="preset-grid-card__id">#' + id + (p.ql ? ' \u2605' : '') + '</div>';
+			gridHtml += '</div></div>';
+		});
+		presetsGrid.innerHTML = gridHtml;
+	}
+
+	// Preset grid click
+	presetsGrid.addEventListener("click", function(e) {
+		var card = e.target.closest(".preset-grid-card");
+		if (!card) return;
+		var psId = parseInt(card.getAttribute("data-ps"));
+		PG.requestJson({v: true, ps: psId});
+	});
+
+	// Quick load click
+	presetsQlScroll.addEventListener("click", function(e) {
+		var card = e.target.closest(".preset-card");
+		if (!card) return;
+		var psId = parseInt(card.getAttribute("data-ps"));
+		PG.requestJson({v: true, ps: psId});
+	});
+
+	// Save preset
+	presetsSaveBtn.addEventListener("click", function() {
+		$("preset-save-name").value = "";
+		PG.openSheet($("sheet-save-preset"));
+	});
+
+	$("preset-save-cancel").addEventListener("click", function() {
+		PG.closeSheet($("sheet-save-preset"));
+	});
+
+	$("preset-save-confirm").addEventListener("click", function() {
+		var name = $("preset-save-name").value.trim();
+		if (!name) { $("preset-save-name").focus(); return; }
+		var ql = $("preset-save-ql").checked;
+
+		// Find next available preset ID
+		var presets = PG.presets();
+		var nextId = 1;
+		while (presets[nextId]) nextId++;
+
+		var cmd = {psave: nextId, n: name, ib: true, sb: true};
+		if (ql) cmd.ql = name.substring(0, 2).toUpperCase();
+		PG.requestJson(cmd);
+		PG.closeSheet($("sheet-save-preset"));
+
+		// Reload presets after a short delay
+		setTimeout(function() {
+			fetch(PG.getURL("/presets.json")).then(function(r) { return r.json(); })
+				.then(function(obj) {
+					// Update the internal presets via parseState trigger
+					// Re-fetch full state to sync
+					PG.requestJson();
+					setTimeout(buildPresetsPage, 300);
+				}).catch(function(){});
+		}, 500);
+	});
+
+	/* ===== DEVICES PAGE ===== */
+	var devHeroName = $("dev-hero-name");
+	var devHeroIp = $("dev-hero-ip");
+	var devHeroLeds = $("dev-hero-leds");
+	var devHeroUptime = $("dev-hero-uptime");
+	var devHeroVer = $("dev-hero-ver");
+	var devHeroHeap = $("dev-hero-heap");
+	var devHeroSignal = $("dev-hero-signal");
+	var devChipConn = $("dev-chip-conn");
+	var devChipSend = $("dev-chip-sync-send");
+	var devChipRecv = $("dev-chip-sync-recv");
+	var devUdpMode = $("dev-udp-mode");
+	var udpModeEffect = $("udp-mode-effect");
+	var udpModePixel = $("udp-mode-pixel");
+	var devList = $("devices-list");
+	var devRefresh = $("dev-refresh");
+	var devicesBuilt = false;
+
+	function initDevicesPage() {
+		updateDevicesPage();
+		discoverDevices();
+		devicesBuilt = true;
+	}
+
+	function updateDevicesPage() {
+		var i = PG.info;
+		var connected = PG.connectionState() === "connected";
+
+		devHeroName.textContent = i.name || "WLED";
+		devHeroIp.textContent = connected ? (i.ip || "—") : "—";
+		devHeroLeds.textContent = connected ? (i.leds.count || "0") : "—";
+		devHeroUptime.textContent = (connected && i.uptime) ? formatUptime(i.uptime) : "—";
+		devHeroVer.textContent = connected ? (i.ver || "—") : "—";
+		devHeroHeap.textContent = (connected && i.freeheap) ? (Math.round(i.freeheap / 1024) + " KB") : "—";
+		PG.renderSignalBars(devHeroSignal, connected ? (i.wifi.signal || 0) : 0);
+
+		// Connection chip
+		devChipConn.classList.toggle("device-chip--active", connected);
+		var connLabel = devChipConn.querySelector(".device-chip__dot");
+		if (connLabel) {
+			devChipConn.childNodes[devChipConn.childNodes.length - 1].textContent =
+				connected ? " Connected" : " Disconnected";
+		}
+
+		// Sync chips
+		var udpn = PG.state.udpn;
+		if (udpn) {
+			devChipSend.classList.toggle("device-chip--active", !!udpn.send);
+			devChipRecv.classList.toggle("device-chip--active", !!udpn.recv);
+			var isPixel = !!udpn.pxl;
+			udpModeEffect.classList.toggle("pill-toggle__option--active", !isPixel);
+			udpModePixel.classList.toggle("pill-toggle__option--active", isPixel);
+			udpModeEffect.setAttribute("aria-pressed", String(!isPixel));
+			udpModePixel.setAttribute("aria-pressed", String(isPixel));
+			devUdpMode.style.opacity = udpn.send ? "1" : "0.4";
+		}
+	}
+
+	// Proper discovery flow: attempt direct + nodes discovery
+	function discoverDevices() {
+		var connState = PG.connectionState();
+		if (connState !== "connected") {
+			// If nodes were already fetched by loadLists(), show them
+			var cached = PG.nodes();
+			if (cached && cached.length) {
+				renderNodes(cached);
+				return;
+			}
+			if (connState === "connecting") {
+				renderDevicesEmpty("Connecting...", "Waiting for device connection");
+			} else {
+				renderDevicesEmpty("Device disconnected", "Connect to a device to discover others on the network");
+			}
+			return;
+		}
+
+		renderDevicesScanning();
+
+		PG.fetchNodes().then(function(nodes) {
+			renderNodes(nodes);
+		}).catch(function() {
+			// Fall back to cached nodes if HTTP re-fetch fails
+			var cached = PG.nodes();
+			if (cached && cached.length) {
+				renderNodes(cached);
+			} else {
+				renderDevicesEmpty("Discovery failed", "Could not scan for devices");
+			}
+		});
+	}
+
+	function renderDevicesScanning() {
+		devList.innerHTML = '<div class="devices-empty"><div class="devices-empty__spinner"></div><span class="devices-empty__text">Scanning for devices...</span></div>';
+	}
+
+	function renderDevicesEmpty(title, detail) {
+		devList.innerHTML = '<div class="devices-empty"><svg class="devices-empty__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span class="devices-empty__text">' + escHtml(title) + '</span>' + (detail ? '<span class="devices-empty__detail">' + escHtml(detail) + '</span>' : '') + '</div>';
+	}
+
+	function loadNodes() {
+		discoverDevices();
+	}
+
+	function renderNodes(nodes) {
+		if (!nodes || !nodes.length) {
+			renderDevicesEmpty("No devices found", "No WLED devices visible on the network");
+			return;
+		}
+		var html = "";
+		nodes.forEach(function(node) {
+			var name = node.name || "WLED";
+			var ip = node.ip || "—";
+			var isSelf = ip === PG.info.ip;
+			var isOnline = node.type !== undefined;
+			var dotClass = isOnline ? "status-dot--online" : "";
+			var selfClass = isSelf ? " device-node--self" : "";
+			// Wrap each item so the sync button can sit alongside the link
+			html += '<div class="device-node-row">';
+			html += '<a class="device-node' + selfClass + '" href="http://' + encodeURI(ip) + '"' + (isSelf ? '' : ' target="_blank" rel="noopener"') + '>';
+			html += '<span class="status-dot ' + dotClass + '"></span>';
+			html += '<div class="device-node__info">';
+			html += '<span class="device-node__name">' + escHtml(name) + (isSelf ? ' <span class="device-node__self-badge">This device</span>' : '') + '</span>';
+			html += '<span class="device-node__ip">' + escHtml(ip) + '</span>';
+			html += '</div>';
+			html += '<svg class="device-node__arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>';
+			html += '</a>';
+			// Sync button — direct HTTP push of current state to this device
+			if (!isSelf && isOnline && ip !== "—") {
+				html += '<button class="dev-sync-btn" data-ip="' + escHtml(ip) + '" title="Push current state to ' + escHtml(name) + '" aria-label="Sync state to ' + escHtml(name) + '">';
+				html += '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>';
+				html += '</button>';
+			}
+			html += '</div>';
+		});
+		if (!html) {
+			renderDevicesEmpty("No devices found", "No WLED devices visible on the network");
+		} else {
+			devList.innerHTML = html;
+		}
+	}
+
+	// Push the current simulator state to a specific discovered device via HTTP
+	function syncDeviceByIP(ip) {
+		var btn = devList.querySelector('[data-ip="' + ip.replace(/"/g, '\\"') + '"]');
+		if (btn) { btn.classList.add("dev-sync-btn--busy"); btn.disabled = true; }
+		fetch("/api/push-state", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ ip: ip })
+		}).then(function(r) { return r.json(); }).then(function() {
+			if (btn) {
+				btn.classList.remove("dev-sync-btn--busy");
+				btn.classList.add("dev-sync-btn--ok");
+				btn.disabled = false;
+				setTimeout(function() { btn.classList.remove("dev-sync-btn--ok"); }, 1500);
+			}
+		}).catch(function() {
+			if (btn) {
+				btn.classList.remove("dev-sync-btn--busy");
+				btn.classList.add("dev-sync-btn--err");
+				btn.disabled = false;
+				setTimeout(function() { btn.classList.remove("dev-sync-btn--err"); }, 1500);
+			}
+		});
+	}
+
+	devList.addEventListener("click", function(e) {
+		var btn = e.target.closest(".dev-sync-btn");
+		if (btn) {
+			e.preventDefault();
+			e.stopPropagation();
+			var ip = btn.getAttribute("data-ip");
+			if (ip) syncDeviceByIP(ip);
+		}
+	});
+
+	devChipSend.addEventListener("click", function() {
+		var cur = PG.state.udpn && !!PG.state.udpn.send;
+		PG.applyCommand({ udpn: { send: !cur } });
+	});
+	devChipRecv.addEventListener("click", function() {
+		var cur = PG.state.udpn && !!PG.state.udpn.recv;
+		PG.applyCommand({ udpn: { recv: !cur } });
+	});
+	udpModeEffect.addEventListener("click", function() {
+		PG.applyCommand({ udpn: { pxl: false } });
+	});
+	udpModePixel.addEventListener("click", function() {
+		PG.applyCommand({ udpn: { pxl: true } });
+	});
+	devRefresh.addEventListener("click", function() {
+		devRefresh.classList.add("devices-refresh--spinning");
+		discoverDevices();
+		setTimeout(function() { devRefresh.classList.remove("devices-refresh--spinning"); }, 600);
+	});
+
+	PG.onInfo(function() {
+		if (devicesBuilt) updateDevicesPage();
+	});
+	PG.onState(function() {
+		if (devicesBuilt) updateDevicesPage();
+	});
+	PG.onDisconnect(function() {
+		devChipConn.classList.remove("device-chip--active");
+		if (devicesBuilt) {
+			updateDevicesPage();
+			renderDevicesEmpty("Device disconnected", "Reconnecting...");
+		}
+	});
+	PG.onConnect(function() {
+		devChipConn.classList.add("device-chip--active");
+		if (devicesBuilt) {
+			updateDevicesPage();
+			discoverDevices();
+		}
+	});
+
+	/* ===== AUDIO PAGE ===== */
+	var audioViz = $("audio-viz");
+	var audioStateText = $("audio-state-text");
+	var audioSourceToggle = $("audio-source-toggle");
+	var audioGain = $("audio-gain");
+	var audioAgc = $("audio-agc");
+	var audioStState = $("audio-st-state");
+	var audioStDot = $("audio-st-dot");
+	var audioStSource = $("audio-st-source");
+	var audioStSignal = $("audio-st-signal");
+	var audioBuilt = false;
+	var audioAnimId = null;
+	var audioActive = false;
+	var audioSource = 0; // 0=off, 1=mic, 2=line-in
+	var audioBars = [];
+	var audioBarTargets = [];
+
+	function initAudioPage() {
+		if (!audioBuilt) {
+			audioBars = audioViz.querySelectorAll(".audio-viz__bar");
+			audioBarTargets = new Array(audioBars.length);
+			for (var i = 0; i < audioBarTargets.length; i++) audioBarTargets[i] = 0;
+		}
+		updateAudioPage();
+		audioBuilt = true;
+		startAudioViz();
+	}
+
+	function updateAudioPage() {
+		var hasAR = PG.hasAudio();
+		var connected = PG.connectionState() === "connected";
+		var um = PG.audioUM();
+		var srcNames = ["Off", "Microphone", "Line In"];
+
+		if (!connected) {
+			audioActive = false;
+			audioStateText.textContent = "Device Disconnected";
+			audioStDot.className = "status-dot";
+			audioStState.innerHTML = '<span class="status-dot"></span> Offline';
+			audioStSource.textContent = "—";
+			audioStSignal.textContent = "—";
+		} else if (!hasAR) {
+			audioActive = false;
+			audioStateText.textContent = "Audio Not Available";
+			audioStDot.className = "status-dot";
+			audioStState.innerHTML = '<span class="status-dot"></span> Unavailable';
+			audioStSource.textContent = "Not installed";
+			audioStSignal.textContent = "—";
+		} else if (audioSource > 0) {
+			audioActive = true;
+			audioStateText.textContent = "Audio Active";
+			audioStDot.className = "status-dot status-dot--online";
+			audioStState.innerHTML = '<span class="status-dot status-dot--online"></span> Active';
+			audioStSource.textContent = srcNames[audioSource] || "None";
+			audioStSignal.textContent = "Receiving";
+		} else {
+			audioActive = false;
+			audioStateText.textContent = "Audio Inactive";
+			audioStDot.className = "status-dot";
+			audioStState.innerHTML = '<span class="status-dot"></span> Inactive';
+			audioStSource.textContent = srcNames[audioSource] || "None";
+			audioStSignal.textContent = "No input detected";
+		}
+
+		// Update source toggle active state
+		audioSourceToggle.querySelectorAll(".pill-toggle__option").forEach(function(btn) {
+			btn.classList.toggle("pill-toggle__option--active",
+				parseInt(btn.getAttribute("data-src")) === audioSource);
+		});
+
+		// Update hero class for glow
+		$("audio-hero").classList.toggle("audio-hero--active", audioActive);
+	}
+
+	// Audio visualization animation
+	function startAudioViz() {
+		if (audioAnimId) return;
+		var phase = 0;
+		function animate() {
+			phase += 0.06;
+			for (var i = 0; i < audioBars.length; i++) {
+				var base;
+				if (audioActive) {
+					// Responsive-feeling bars with varied frequencies
+					base = 0.25 + 0.55 * Math.abs(Math.sin(phase * (1.2 + i * 0.3) + i * 0.7));
+					base += 0.15 * Math.sin(phase * 2.1 + i * 1.1);
+					base = Math.max(0.08, Math.min(1, base));
+				} else {
+					// Idle: very subtle ambient
+					base = 0.06 + 0.04 * Math.sin(phase * 0.5 + i * 0.4);
+				}
+				audioBarTargets[i] = base;
+				// Damped interpolation
+				var cur = parseFloat(audioBars[i].style.height) / 100 || 0;
+				var next = cur + (base - cur) * 0.18;
+				audioBars[i].style.height = (next * 100) + "%";
+			}
+			audioAnimId = requestAnimationFrame(animate);
+		}
+		animate();
+	}
+
+	function stopAudioViz() {
+		if (audioAnimId) {
+			cancelAnimationFrame(audioAnimId);
+			audioAnimId = null;
+		}
+	}
+
+	// Source toggle clicks
+	audioSourceToggle.addEventListener("click", function(e) {
+		var btn = e.target.closest(".pill-toggle__option");
+		if (!btn) return;
+		audioSource = parseInt(btn.getAttribute("data-src"));
+		updateAudioPage();
+	});
+
+	// Gain slider
+	audioGain.addEventListener("input", function() {
+		var v = parseInt(this.value);
+		$("audio-gain-val").textContent = v;
+		$("audio-gain-fill").style.width = (v / 255 * 100) + "%";
+	});
+	audioGain.addEventListener("change", function() {
+		var v = parseInt(this.value);
+		// Send to AudioReactive usermod if available
+		if (PG.hasAudio()) {
+			PG.requestJson({um: {AudioReactive: {inputLevel: v}}});
+		}
+	});
+
+	// AGC toggle
+	audioAgc.addEventListener("change", function() {
+		if (PG.hasAudio()) {
+			PG.requestJson({um: {AudioReactive: {soundAgc: this.checked ? 1 : 0}}});
+		}
+	});
+
+	// Stop animation when leaving audio page
+	document.addEventListener("pg:navigate", function(e) {
+		if (e.detail !== "audio" && audioAnimId) {
+			stopAudioViz();
+		}
+	});
+
+	/* ===== SETTINGS PAGE ===== */
+	function updateSettingsPage() {
+		var i = PG.info;
+		var connected = PG.connectionState() === "connected";
+		$("settings-name").textContent = connected ? (i.name || "WLED") : "—";
+		$("settings-ver").textContent = connected ? (i.ver || "—") : "—";
+		$("settings-arch").textContent = connected ? (i.arch || "—") : "—";
+		$("settings-ip").textContent = connected ? (i.ip || "—") : "—";
+		$("settings-mac").textContent = connected ? (i.mac || "—") : "—";
+		$("settings-heap").textContent = (connected && i.freeheap) ? (Math.round(i.freeheap / 1024) + " KB") : "—";
+		$("settings-uptime").textContent = (connected && i.uptime) ? formatUptime(i.uptime) : "—";
+		$("settings-leds").textContent = connected ? (i.leds.count || "—") : "—";
+		$("settings-maxseg").textContent = connected ? (i.leds.maxseg || "—") : "—";
+		$("settings-maxpwr").textContent = connected ? ((i.leds.maxpwr || 0) + " mA") : "—";
+
+		// Capability summary
+		var caps = [];
+		if (PG.hasRGB()) caps.push("RGB");
+		if (PG.hasWhite()) caps.push("White");
+		if (PG.hasCCT()) caps.push("CCT");
+		if (PG.has2D()) caps.push("2D");
+		if (PG.hasAudio()) caps.push("Audio");
+		$("settings-caps").textContent = caps.length ? caps.join(", ") : (connected ? "RGB" : "—");
+
+		// Show/hide 2D settings link
+		var btn2d = $("settings-2d-btn");
+		if (btn2d) btn2d.style.display = PG.has2D() ? "" : "none";
+	}
+
+	function formatUptime(seconds) {
+		var d = Math.floor(seconds / 86400);
+		var h = Math.floor((seconds % 86400) / 3600);
+		var m = Math.floor((seconds % 3600) / 60);
+		if (d > 0) return d + "d " + h + "h";
+		if (h > 0) return h + "h " + m + "m";
+		return m + "m";
+	}
+
+	// Settings page link clicks — open legacy WLED settings pages
+	document.querySelectorAll(".settings-link").forEach(function(btn) {
+		btn.addEventListener("click", function() {
+			var settingsPage = btn.getAttribute("data-settings");
+			if (settingsPage) {
+				// Build URL to legacy settings page
+				var url = PG.getURL("/settings_" + settingsPage + ".htm");
+				window.open(url, "_blank", "noopener");
+			}
+		});
+	});
+
+	// Reboot button
+	$("settings-reboot").addEventListener("click", function() {
+		if (confirm("Reboot the device?")) {
+			fetch(PG.getURL("/reset"), {method: "POST"}).catch(function(){});
+		}
+	});
+
+	PG.onInfo(function() {
+		updateSettingsPage();
+	});
+
+	/* ===== INIT ===== */
+	function init() {
+		// Hero canvas
+		PG.initHeroCanvas(elHeroCanvas);
+
+		// Brightness dial
+		dial = PG.initDial($("dial-bri"), {
+			min: 1, max: 255, value: 128,
+			format: function(v) { return Math.round(v / 2.55) + "%"; },
+			onChange: function(v) {
+				if (document.activeElement !== elHeaderBri) {
+					elHeaderBri.value = v;
+				}
+			},
+			onRelease: function(v) {
+				sendBrightness(v);
+			}
+		});
+
+		// Register state/info listeners
+		PG.onState(onStateUpdate);
+		PG.onInfo(onInfoUpdate);
+
+		// When API lists (effects, palettes, presets, etc.) finish loading,
+		// re-render any pages that were built with empty data
+		PG.onListsReady(function() {
+			fxBuilt = false;
+			colorBuilt = false;
+			// Re-trigger current page init
+			var hash = window.location.hash.replace("#", "") || "home";
+			document.dispatchEvent(new CustomEvent("pg:navigate", { detail: hash }));
+		});
+
+		// Init router
+		PG.initRouter();
+
+		// Connect to WLED
+		PG.init();
+	}
+
+	// Boot
+	if (document.readyState === "loading") {
+		document.addEventListener("DOMContentLoaded", init);
+	} else {
+		init();
+	}
+})();
+</script>
+
+</body>
+</html>

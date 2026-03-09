@@ -1,0 +1,118 @@
+/* Precision Glow — Base Styles
+   Global resets, html/body, and utility classes.
+   Note: .conn-indicator and .conn-banner are in primitives.css */
+
+/* =====================================================
+   BOX MODEL RESET
+   ===================================================== */
+*, *::before, *::after {
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+}
+
+/* =====================================================
+   HTML / BODY
+   ===================================================== */
+html, body {
+	height: 100%;
+	overflow: hidden;
+	background: var(--surface-bg);
+	color: var(--text-primary);
+	font-family: var(--font-family);
+	font-size: var(--text-base);
+	font-weight: var(--weight-regular);
+	line-height: var(--leading-normal);
+	-webkit-text-size-adjust: 100%;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+/* =====================================================
+   ELEMENT RESETS
+   ===================================================== */
+button {
+	background: none;
+	border: none;
+	cursor: pointer;
+	font: inherit;
+	color: inherit;
+	outline: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+a {
+	text-decoration: none;
+	color: inherit;
+}
+
+input, textarea, select {
+	font: inherit;
+	color: inherit;
+	background: none;
+	border: none;
+	outline: none;
+}
+
+/* Range input — WebKit base reset (detailed styling per-component) */
+input[type="range"] {
+	-webkit-appearance: none;
+	appearance: none;
+	background: transparent;
+	cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+	-webkit-appearance: none;
+}
+
+/* Invisible, absolute range overlays used for slider interaction */
+input[type="range"][style*="opacity:0"] {
+	position: absolute;
+	cursor: pointer;
+}
+
+img, svg {
+	display: block;
+}
+
+/* =====================================================
+   SCROLLBAR STYLING — Thin, dark
+   ===================================================== */
+::-webkit-scrollbar {
+	width: 4px;
+	height: 4px;
+}
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+::-webkit-scrollbar-thumb {
+	background: var(--surface-4);
+	border-radius: var(--radius-full);
+}
+::-webkit-scrollbar-thumb:hover {
+	background: rgba(255, 255, 255, 0.2);
+}
+
+/* Firefox */
+* {
+	scrollbar-width: thin;
+	scrollbar-color: var(--surface-4) transparent;
+}
+
+/* =====================================================
+   FOCUS RING — Accessible, subtle
+   ===================================================== */
+:focus-visible {
+	outline: 2px solid var(--accent-primary);
+	outline-offset: 2px;
+}
+:not(:focus-visible) {
+	outline: none;
+}
+
+/* =====================================================
+   UTILITY — .hidden
+   ===================================================== */
+.hidden {
+	display: none !important;
+}
