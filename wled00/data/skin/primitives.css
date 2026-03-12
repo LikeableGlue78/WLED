@@ -464,6 +464,10 @@
 	overflow: hidden;
 }
 
+#page-color {
+	overflow: hidden;
+}
+
 .home-content {
 	flex: 1;
 	padding: var(--space-4) var(--space-4) var(--space-2);
@@ -920,8 +924,10 @@
    ===================================================== */
 
 .color-content {
-	padding: var(--space-5) var(--space-4) var(--space-4);
-	display: flex; flex-direction: column; gap: var(--space-5);
+	padding: var(--space-3) var(--space-4) var(--space-3);
+	display: flex; flex-direction: column; gap: var(--space-3);
+	height: 100%;
+	min-height: 0;
 }
 
 /* --- Color Slots --- */
@@ -965,7 +971,7 @@
 	position: relative;
 	display: flex; justify-content: center; align-items: center;
 	aspect-ratio: 1;
-	max-width: 280px;
+	max-width: min(240px, calc(100vw - 3rem));
 	margin: 0 auto;
 	touch-action: none;
 	user-select: none; -webkit-user-select: none;
@@ -1110,12 +1116,24 @@
 /* --- Active Palette Hero Banner --- */
 .color-palette-hero {
 	position: relative;
+	display: block;
+	width: 100%;
 	height: 72px;
 	border-radius: var(--radius-lg);
 	overflow: hidden;
 	border: 1px solid var(--border-subtle);
 	background: var(--surface-0);
 	box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+	cursor: pointer;
+	text-align: left;
+	transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
+}
+.color-palette-hero:hover {
+	border-color: rgba(255,255,255,0.22);
+	box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+}
+.color-palette-hero:active {
+	box-shadow: 0 2px 8px rgba(0,0,0,0.3);
 }
 .color-palette-hero__canvas {
 	position: absolute;
@@ -1151,24 +1169,26 @@
 	text-overflow: ellipsis;
 	line-height: 1.2;
 }
+.color-palette-hero__chevron {
+	position: absolute;
+	right: var(--space-4);
+	top: 50%;
+	transform: translateY(-50%);
+	color: rgba(255,255,255,0.55);
+	z-index: 2;
+	pointer-events: none;
+	transition: color var(--duration-fast);
+}
+.color-palette-hero:hover .color-palette-hero__chevron { color: rgba(255,255,255,0.9); }
+.color-palette-hero__chevron svg { width: 20px; height: 20px; display: block; }
 
 /* --- Palette Section --- */
 .color-palettes {
 	display: flex; flex-direction: column; gap: var(--space-3);
 }
 .color-palette-list {
+	/* Scrolling is handled by .pal-fullscreen__list parent */
 	display: flex; flex-direction: column; gap: var(--space-2);
-	max-height: 380px;
-	overflow-y: auto;
-	overscroll-behavior-y: contain;
-	scrollbar-width: thin;
-	scrollbar-color: var(--surface-4) transparent;
-}
-.color-palette-list::-webkit-scrollbar { width: 4px; }
-.color-palette-list::-webkit-scrollbar-track { background: transparent; }
-.color-palette-list::-webkit-scrollbar-thumb {
-	background: var(--surface-4);
-	border-radius: var(--radius-full);
 }
 
 /* --- Palette Card (full-body gradient) --- */
@@ -1235,6 +1255,70 @@
 }
 .color-palette-item:hover::after {
 	transform: translateX(120%);
+}
+
+
+/* =====================================================
+   PALETTE FULLSCREEN OVERLAY
+   ===================================================== */
+
+.pal-fullscreen {
+	position: fixed;
+	inset: 0;
+	z-index: var(--z-modal);
+	background: var(--surface-bg, #0d0d0f);
+	display: flex;
+	flex-direction: column;
+	transform: translateX(100%);
+	transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+	will-change: transform;
+}
+.pal-fullscreen--open {
+	transform: translateX(0);
+}
+.pal-fullscreen__header {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	height: 56px;
+	padding: 0 var(--space-4);
+	padding-top: env(safe-area-inset-top, 0);
+	background: rgba(13,13,15,0.92);
+	backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+	border-bottom: 1px solid var(--border-subtle);
+	flex-shrink: 0;
+}
+.pal-fullscreen__back {
+	display: flex; align-items: center; justify-content: center;
+	width: 40px; height: 40px;
+	border-radius: var(--radius-full);
+	color: var(--accent-primary);
+	transition: background var(--duration-instant);
+	flex-shrink: 0;
+}
+.pal-fullscreen__back:active { background: var(--surface-2); }
+.pal-fullscreen__back svg { width: 22px; height: 22px; display: block; }
+.pal-fullscreen__title {
+	font-size: var(--text-base);
+	font-weight: var(--weight-semibold);
+	color: var(--text-primary);
+	flex: 1;
+}
+.pal-fullscreen__list {
+	flex: 1;
+	overflow-y: auto;
+	overflow-x: hidden;
+	-webkit-overflow-scrolling: touch;
+	overscroll-behavior-y: contain;
+	padding: var(--space-3) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0));
+	scrollbar-width: thin;
+	scrollbar-color: var(--surface-4) transparent;
+}
+.pal-fullscreen__list::-webkit-scrollbar { width: 4px; }
+.pal-fullscreen__list::-webkit-scrollbar-track { background: transparent; }
+.pal-fullscreen__list::-webkit-scrollbar-thumb {
+	background: var(--surface-4);
+	border-radius: var(--radius-full);
 }
 
 
